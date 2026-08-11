@@ -32,26 +32,23 @@
         .tab-radio-group { display: flex; gap: 4px; margin-bottom: 20px; background: #0d1117; padding: 4px; border-radius: 6px; border: 1px solid #30363d; }
         .tab-btn { flex: 1; background: transparent; border: none; color: #8b949e; padding: 6px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; text-align: center; transition: background 0.2s; }
         .tab-btn.active { background: #21262d; color: #f0f6fc; }
-        
         .unit-toggle-group { display: flex; gap: 4px; margin-bottom: 16px; background: #0d1117; padding: 4px; border-radius: 6px; border: 1px solid #30363d; }
         .unit-btn { flex: 1; background: transparent; border: none; color: #8b949e; padding: 6px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; text-align: center; transition: background 0.2s; }
         .unit-btn.active { background: #1f6feb; color: #ffffff; }
 
         .sidebar-box { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
         .subheader { font-size: 1rem; font-weight: 600; color: #f0f6fc; margin-top: 0; margin-bottom: 12px; }
-
         input[type="text"], select { width: 100%; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 8px 10px; color: #c9d1d9; margin-bottom: 12px; box-sizing: border-box; font-size: 0.9rem; }
         input[type="text"]:focus { border-color: #58a6ff; outline: none; }
         label { font-size: 0.85rem; color: #8b949e; display: block; margin-bottom: 6px; }
+
         
         .cols-2 { display: flex; gap: 10px; }
         .cols-2 > * { flex: 1; }
-
         .btn { background: #238636; color: #ffffff !important; border: 1px solid #2ea043; border-radius: 6px; font-weight: 600; padding: 8px 12px; width: 100%; cursor: pointer; font-size: 0.9rem; text-align: center; }
         .btn:hover { background: #2ea043; }
         .btn-secondary { background: #21262d; border: 1px solid #30363d; color: #c9d1d9 !important; }
         .btn-secondary:hover { background: #30363d; }
-
         .route-card, .traffic-card { border-radius: 6px; padding: 12px; margin: 10px 0; color: #c9d1d9; border: 1px solid #30363d; font-size: 0.9rem; box-sizing: border-box; }
         .route-card { background: #161b22; border-left: 4px solid #58a6ff; }
         .traffic-green { background: #0d1117; border-left: 4px solid #34a853; }
@@ -170,7 +167,6 @@
             </div>
             <div id="ev-results"></div>
         </div>
-
         <div id="tab-Settings" class="tab-content" style="display: none;">
             <div class="sidebar-box">
                 <h3 class="subheader">Measurement Units</h3>
@@ -320,7 +316,6 @@
             x.onerror = function() { cb(null); };
             x.send();
         }
-
         function moveMap(c, z) { map.setView(c, z); }
         function wipeMap() { 
             mLayer.clearLayers(); 
@@ -639,7 +634,6 @@
             panel.appendChild(msgs); 
             panel.appendChild(bar);
             doc.body.appendChild(panel);
-            
             fab.addEventListener('click', function() { 
                 panel.classList.toggle('bopen'); 
                 if (panel.classList.contains('bopen')) inp.focus(); 
