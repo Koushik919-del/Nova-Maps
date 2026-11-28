@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova Maps</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #111315; color: #c9d1d9; display: flex; height: 100vh; height: 100dvh; overflow: hidden;
+        }
+
+        #sidebar {
+            width: 320px; min-width: 320px; height: 100%; background: #161b22;
+            border-right: 1px solid #30363d; overflow-y: auto; padding: 20px; box-sizing: border-box; z-index: 1001;
+        }
+        #main-content { flex: 1; min-width: 0; position: relative; height: 100%; }
+        #map { height: 100%; width: 100%; background: #0d1117; }
+        #mobile-menu, #sidebar-close, #sidebar-backdrop { display: none; }
+
+        #sidebar::-webkit-scrollbar { width: 6px; }
+        #sidebar::-webkit-scrollbar-track { background: #0d1117; }
+        #sidebar::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+        #auth-button { margin: 8px 0 4px; min-height: 42px; }
+        #auth-status { min-height: 18px; color: #8b949e; font-size: .76rem; line-height: 1.45; overflow-wrap: anywhere; }
+        #favorite-list { display: grid; gap: 8px; margin-top: 12px; }
+        .favorite-row { display: flex; align-items: stretch; gap: 7px; }
+        .favorite-open { flex: 1; min-width: 0; border: 1px solid #30363d; border-radius: 6px; padding: 9px 10px; color: #c9d1d9; background: #0d1117; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+        .favorite-delete { flex: none; width: 40px; border: 1px solid #30363d; border-radius: 6px; color: #f85149; background: #0d1117; cursor: pointer; }
+
+        .main-title { font-size: 1.8rem; font-weight: 700; color: #f0f6fc; margin-bottom: 0px; }
+        .caption { font-size: 0.8rem; color: #8b949e; margin-top: 4px; margin-bottom: 20px; }
+        hr { border: 0; border-top: 1px solid #30363d; margin: 20px 0; }
+
+        .tab-radio-group { display: flex; gap: 4px; margin-bottom: 20px; background: #0d1117; padding: 4px; border-radius: 6px; border: 1px solid #30363d; }
+        .tab-btn { flex: 1; min-width: 0; background: transparent; border: none; color: #8b949e; padding: 8px 4px; border-radius: 4px; cursor: pointer; font: inherit; font-size: 0.85rem; text-align: center; transition: background 0.2s; }
+        .tab-btn.active { background: #21262d; color: #f0f6fc; }
+        .unit-toggle-group { display: flex; gap: 4px; margin-bottom: 16px; background: #0d1117; padding: 4px; border-radius: 6px; border: 1px solid #30363d; }
+        .unit-btn { flex: 1; background: transparent; border: none; color: #8b949e; padding: 8px 6px; border-radius: 4px; cursor: pointer; font: inherit; font-size: 0.8rem; text-align: center; transition: background 0.2s; }
+        .unit-btn.active { background: #1f6feb; color: #ffffff; }
+
+        .sidebar-box { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        .subheader { font-size: 1rem; font-weight: 600; color: #f0f6fc; margin-top: 0; margin-bottom: 12px; }
+        input[type="text"], select { width: 100%; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 8px 10px; color: #c9d1d9; margin-bottom: 12px; box-sizing: border-box; font-size: 0.9rem; }
+        input[type="text"]:focus { border-color: #58a6ff; outline: none; }
+        label { font-size: 0.85rem; color: #8b949e; display: block; margin-bottom: 6px; }
+
+        
+        .cols-2 { display: flex; gap: 10px; }
+        .cols-2 > * { flex: 1; }
+        .btn { background: #238636; color: #ffffff !important; border: 1px solid #2ea043; border-radius: 6px; font-weight: 600; padding: 8px 12px; width: 100%; cursor: pointer; font-size: 0.9rem; text-align: center; }
+        .btn:hover { background: #2ea043; }
+        .btn-secondary { background: #21262d; border: 1px solid #30363d; color: #c9d1d9 !important; }
+        .btn-secondary:hover { background: #30363d; }
+        .route-card, .traffic-card { border-radius: 6px; padding: 12px; margin: 10px 0; color: #c9d1d9; border: 1px solid #30363d; font-size: 0.9rem; box-sizing: border-box; }
+        .route-card { background: #161b22; border-left: 4px solid #58a6ff; }
+        .traffic-green { background: #0d1117; border-left: 4px solid #34a853; }
+        .traffic-orange { background: #0d1117; border-left: 4px solid #fb8c00; }
+        .traffic-red { background: #0d1117; border-left: 4px solid #ea4335; }
+
+        .success-msg { color: #3fb950; font-size: 0.85rem; margin-top: 10px; }
+        .error-msg { color: #f85149; font-size: 0.85rem; margin-top: 10px; }
+        .warn-msg { color: #d29922; font-size: 0.85rem; margin-top: 10px; }
+
+        #click-popup { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 12px; z-index: 900; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+        #mrbunny-fab img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+        #bav img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+        @media (max-width: 760px) {
+            #sidebar { position: fixed; inset: 0 auto 0 0; width: min(360px, 88vw); min-width: 0; height: 100vh; height: 100dvh; padding: 16px; transform: translateX(-105%); transition: transform .22s ease; }
+            body.sidebar-open #sidebar { transform: translateX(0); }
+            #sidebar-close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #30363d; border-radius: 8px; color: #f0f6fc; background: #0d1117; font-size: 1.25rem; cursor: pointer; }
+            #mobile-menu { position: absolute; top: 12px; left: 12px; z-index: 850; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #30363d; border-radius: 8px; color: #f0f6fc; background: #161b22; font-size: 1.35rem; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
+            body.sidebar-open #sidebar-backdrop { position: fixed; inset: 0; z-index: 1000; display: block; border: 0; background: rgba(0,0,0,.56); }
+            .leaflet-top.leaflet-left { top: 58px; }
+            #click-popup { bottom: max(16px, env(safe-area-inset-bottom)); }
+            #mrbunny-panel { right: 12px !important; bottom: 78px !important; width: min(360px, calc(100vw - 24px)) !important; height: min(440px, calc(100dvh - 104px)) !important; }
+            #mrbunny-fab { right: 14px !important; bottom: max(14px, env(safe-area-inset-bottom)) !important; }
+        }
+        @media (max-width: 380px) {
+            #sidebar { width: 92vw; }
+            #sidebar .main-title { font-size: 1.55rem; }
+            .tab-radio-group { gap: 2px; padding: 3px; }
+            .tab-btn { padding-inline: 2px; font-size: .77rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <div class="main-title">Nova Maps</div>
+        <div class="caption">Powered by OSM, TomTom, ORS, NOVA, MrBunnyAI</div>
+        <button id="sidebar-close" type="button" aria-label="Close map menu">×</button>
+        <div class="sidebar-box account-box">
+            <button id="auth-button" class="btn btn-secondary" type="button">Sign in with Google</button>
+            <div id="auth-status" role="status" aria-live="polite">Sign in to save favorites and sync map settings.</div>
+        </div>
+
+        <div class="tab-radio-group">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="Search">Search</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="Directions">Directions</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="Traffic">Traffic</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="EV">EV</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="Settings">Settings</button>
+        </div>
+
+        <div id="tab-Search" class="tab-content">
+            <div class="sidebar-box">
+                <h3 class="subheader">Search Location</h3>
+                <input type="text" id="search-query" placeholder="Guntur, India">
+                <div class="cols-2">
+                    <button class="btn" onclick="runSearch()">Search</button>
+                    <button class="btn btn-secondary" onclick="wipeMap()">Clear</button>
+                </div>
+                <div id="search-status"></div>
+            </div>
+
+            <div class="sidebar-box">
+                <h3 class="subheader">Enderpearl Chamber</h3>
+                <div class="caption">Teleport using the Enderman's powers:</div>
+                <select id="landmark-select" onchange="throwPearl(this.value)">
+                    <option value="">Select custom coordinates...</option>
+                    <option value="34.0012,-118.8066,Stark Mansion Site,cloud"> Tony Stark's Malibu Mansion</option>
+                    <option value="29.9792,31.1342,Pyramids of Giza,sun"> The Great Pyramids of Giza</option>
+                    <option value="35.7101,139.8107,Tokyo Skytree,bolt"> Tokyo Skytree</option>
+                    <option value="28.5729,-80.6490,LC-39 Launch Complex,rocket"> NASA Kennedy Space Center</option>
+                    <option value="27.1751,78.0421,Taj Mahal,cloud"> Taj Mahal</option> 
+                    <option value="40.2553,116.3352,Great Wall of China,shield"> Great Wall of China</option>
+                    <option value="48.8584,2.2945,Eiffel Tower,flag"> Eiffel Tower</option>
+                    <option value="51.5007,-0.1246,Big Ben,clock"> Big Ben</option>
+                    <option value="40.6892,-74.0445,Statue of Liberty,flag"> Statue of Liberty</option>
+                    <option value="27.9881,86.9250,Mount Everest,mountain"> Mount Everest</option>
+                    <option value="30.3285,35.4444,Petra Ruins,shield"> Petra Ruins</option>
+                    <option value="41.8902,12.4922,Colosseum,shield"> Colosseum</option>
+                    <option value="43.7230,10.3966,Leaning Tower of Pisa,shield"> Leaning Tower of Pisa</option>
+                    <option value="20.6843,-88.5678,Chichen Itza,shield"> Chichen Itza</option>
+                    <option value="-22.95192,-43.21046,Christ the Redeemer,flag"> Christ the Redeemer</option>
+                    <option value="59.8786,10.8125,Tyr's Temple (Lake of Nine),monument"> Tyr's Temple (Lake of Nine)</option>
+                </select>
+            </div>
+
+            <div class="sidebar-box">
+                <div class="caption">Or use your current location:</div>
+                <button class="btn btn-secondary" onclick="findMe()"><i class="fas fa-location-arrow"></i> Locate Me</button>
+                <div id="geo-status"></div>
+            </div>
+
+            <div class="sidebar-box">
+                <h3 class="subheader">Saved Places</h3>
+                <button class="btn btn-secondary" id="save-favorite" type="button" disabled>Save searched place</button>
+                <div id="favorite-list"></div>
+            </div>
+        </div>
+
+        <div id="tab-Directions" class="tab-content" style="display: none;">
+            <div class="sidebar-box">
+                <h3 class="subheader">Get Directions</h3>
+                <label>From</label>
+                <input type="text" id="origin-input" placeholder="Start address">
+                <label>To</label>
+                <input type="text" id="dest-input" placeholder="Destination address">
+                <label>Travel mode</label>
+                <select id="mode-select">
+                    <option value="driving-car">Drive</option>
+                    <option value="cycling-regular">Bike</option>
+                    <option value="foot-walking">Walk</option>
+                </select>
+                <button class="btn" onclick="calcRoute()">Get Directions</button>
+                <div id="dir-status"></div>
+            </div>
+            <div id="dir-results"></div>
+        </div>
+
+        <div id="tab-Traffic" class="tab-content" style="display: none;">
+            <div class="sidebar-box">
+                <h3 class="subheader">Traffic Info</h3>
+                <input type="text" id="traffic-loc" placeholder="Address or place">
+                <div class="cols-2" style="margin-bottom: 14px; display: flex; align-items: center;">
+                    <label style="margin: 0; display: flex; align-items: center; gap: 6px;"><input type="checkbox" id="show-layer" checked> Traffic layer</label>
+                    <label style="margin: 0; display: flex; align-items: center; gap: 6px;"><input type="checkbox" id="show-incidents" checked> Incidents</label>
+                </div>
+                <button class="btn" onclick="getTraffic()">Show Traffic</button>
+                <div id="traffic-status"></div>
+            </div>
+            <div id="traffic-results"></div>
+        </div>
+
+        <div id="tab-EV" class="tab-content" style="display: none;">
+            <div class="sidebar-box">
+                <h3 class="subheader">EV Charging Stations</h3>
+                <input type="text" id="ev-loc" placeholder="Address or place">
+                <label>Search Radius</label>
+                <select id="ev-radius">
+                    <option value="5">5 km</option>
+                    <option value="10" selected>10 km</option>
+                    <option value="25">25 km</option>
+                    <option value="50">50 km</option>
+                </select>
+                <button class="btn" onclick="findEV()">Find Stations</button>
+                <div id="ev-status"></div>
+            </div>
+            <div id="ev-results"></div>
+        </div>
+        <div id="tab-Settings" class="tab-content" style="display: none;">
+            <div class="sidebar-box">
+                <h3 class="subheader">Measurement Units</h3>
+                <div class="unit-toggle-group">
+                    <button type="button" class="unit-btn active" data-unit="metric" onclick="setUnit('metric')">Kilometers</button>
+                    <button type="button" class="unit-btn" data-unit="imperial" onclick="setUnit('imperial')">Miles</button>
+                </div>
+                <div class="caption">Choose how distances and speeds are displayed.</div>
+            </div>
+            <div class="sidebar-box">
+                <h3 class="subheader">Map Style</h3>
+                <select id="base-layer-select" onchange="changeBaseLayer(this.value)">
+                    <option value="OpenStreetMap">OpenStreetMap</option>
+                    <option value="CartoDB Dark">CartoDB Dark</option>
+                    <option value="CartoDB Light" selected>CartoDB Light</option>
+                    <option value="Stadia Terrain">Stadia Terrain</option>
+                    <option value="Satellite (Esri)">Satellite (Esri)</option>
+                </select>
+                <div class="caption">Switch between map styles instantly.</div>
+            </div>
+        </div>
+
+        <hr>
+        <details>
+            <summary style="cursor: pointer; color: #8b949e; font-size: 0.85rem; outline: none;">API Key Status</summary>
+            <div id="api-status" style="margin-top: 10px; font-size: 0.85rem; color: #8b949e;"></div>
+        </details>
+    </div>
+
+    <button id="sidebar-backdrop" type="button" aria-label="Close map menu"></button>
+    <div id="main-content">
+        <button id="mobile-menu" type="button" aria-label="Open map menu" aria-expanded="false">☰</button>
+        <div id="map"></div>
+        
+        <div id="click-popup">
+            <div id="click-coords" style="margin-bottom: 10px; font-weight: 600; color: #f0f6fc;"></div>
+            <div class="cols-2" style="gap: 8px; display: flex; flex-wrap: wrap;">
+                <button class="btn btn-secondary" style="padding: 6px; font-size: 0.8rem; flex: 1 1 45%;" onclick="setOriginFromClick()">Set Origin</button>
+                <button class="btn btn-secondary" style="padding: 6px; font-size: 0.8rem; flex: 1 1 45%;" onclick="setDestFromClick()">Set Destination</button>
+                <button class="btn btn-secondary" style="padding: 6px; font-size: 0.8rem; flex: 1 1 45%;" onclick="trafficFromClick()">Traffic here</button>
+                <button class="btn btn-secondary" style="padding: 6px; font-size: 0.8rem; flex: 1 1 45%;" onclick="dropPinFromClick()">Drop Pin</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var T_KEY = "YOUR_TOMTOM_API_KEY";
+        var ORS_KEY = "YOUR_ORS_API_KEY";
+        var S_KEY = "";
+        var OR_KEY = "YOUR_OPENROUTER_API_KEY";
+        var OCM_KEY = "YOUR_OCM_API_KEY"; 
+
+        var useMiles = false; 
+
+        document.getElementById('api-status').innerHTML = '<b>TomTom:</b> ' + (T_KEY !== "YOUR_TOMTOM_API_KEY" ? 'Connected' : 'Not set') + '<br><b>OpenRouteService:</b> ' + (ORS_KEY !== "YOUR_ORS_API_KEY" ? 'Connected' : 'Not set') + '<br><b>OpenRouter (MrBunny):</b> ' + (OR_KEY !== "YOUR_OPENROUTER_API_KEY" ? 'Connected' : 'Not set') + '<br><b>OpenChargeMap (EV):</b> ' + (OCM_KEY !== "YOUR_OCM_API_KEY" ? 'Connected' : 'Not set');
+
+        function escapeHTML(value) {
+            return String(value).replace(/[&<>"']/g, function(character) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character];
+            });
+        }
+
+        var map = L.map('map').setView([16.3067, 80.4365], 12);
+        var baseL = null, tL = null;
+        var mLayer = L.layerGroup().addTo(map);
+        var pLayer = L.layerGroup().addTo(map);
+        var iLayer = L.layerGroup().addTo(map);
+        var eLayer = L.layerGroup().addTo(map);
+        var accCircle = null;
+
+        var tOpts = {
+            "OpenStreetMap": { u: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", a: "OSM" },
+            "CartoDB Dark": { u: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", a: "CARTO" },
+            "CartoDB Light": { u: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", a: "CARTO" },
+            "Stadia Terrain": { u: S_KEY ? "https://tiles.stadiamaps.com/tiles/stamen_terrain/{z}/{x}/{y}{r}.png?api_key=" + S_KEY : "https://tile.opentopomap.org/{z}/{x}/{y}.png", a: S_KEY ? "Stadia" : "OpenTopoMap" },
+            "Satellite (Esri)": { u: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", a: "Esri" }
+        };
+
+        function changeBaseLayer(sn) {
+            if (!sn) sn = "CartoDB Light";
+            if (baseL) map.removeLayer(baseL);
+            var o = tOpts[sn];
+            if (!o) return;
+            baseL = L.tileLayer(o.u, { attribution: o.a }).addTo(map);
+        }
+        changeBaseLayer("CartoDB Light");
+
+        var mobileMenu = document.getElementById('mobile-menu');
+        var sidebarClose = document.getElementById('sidebar-close');
+        var sidebarBackdrop = document.getElementById('sidebar-backdrop');
+        function closeSidebar() {
+            document.body.classList.remove('sidebar-open');
+            mobileMenu.setAttribute('aria-expanded', 'false');
+        }
+        mobileMenu.addEventListener('click', function() {
+            var open = !document.body.classList.contains('sidebar-open');
+            document.body.classList.toggle('sidebar-open', open);
+            mobileMenu.setAttribute('aria-expanded', String(open));
+            if (open) sidebarClose.focus();
+            window.setTimeout(function() { map.invalidateSize(); }, 240);
+        });
+        sidebarClose.addEventListener('click', closeSidebar);
+        sidebarBackdrop.addEventListener('click', closeSidebar);
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') closeSidebar();
+        });
+        window.addEventListener('resize', function() { map.invalidateSize(); });
+
+        var tabBtns = document.querySelectorAll('.tab-btn');
+        for (var i = 0; i < tabBtns.length; i++) {
+            tabBtns[i].addEventListener('click', function() {
+                var allBtns = document.querySelectorAll('.tab-btn');
+                for (var j = 0; j < allBtns.length; j++) {
+                    allBtns[j].classList.remove('active');
+                    allBtns[j].setAttribute('aria-selected', 'false');
+                }
+                var allTabs = document.querySelectorAll('.tab-content');
+                for (var k = 0; k < allTabs.length; k++) allTabs[k].style.display = 'none';
+                
+                this.classList.add('active');
+                this.setAttribute('aria-selected', 'true');
+                document.getElementById('tab-' + this.dataset.tab).style.display = 'block';
+                if (window.matchMedia('(max-width: 760px)').matches) closeSidebar();
+            });
+        }
+
+        function setUnit(u) {
+            useMiles = (u === 'imperial');
+            var uBtns = document.querySelectorAll('.unit-btn');
+            for (var i = 0; i < uBtns.length; i++) uBtns[i].classList.remove('active');
+            document.querySelector('.unit-btn[data-unit="' + u + '"]').classList.add('active');
+            
+            var rSel = document.getElementById('ev-radius');
+            if (rSel) {
+                rSel.innerHTML = '';
+                var distances = [5, 10, 25, 50];
+                for (var d = 0; d < distances.length; d++) {
+                    var o = document.createElement('option');
+                    o.value = distances[d];
+                    o.innerText = distances[d] + " " + (useMiles ? 'miles' : 'km');
+                    if (distances[d] === 10) o.selected = true;
+                    rSel.appendChild(o);
+                }
+            }
+        }
+
+        function fmtDist(km) { 
+            return useMiles ? (km * 0.621371).toFixed(2) + " miles" : km.toFixed(2) + " km"; 
+        }
+        function fmtSpd(kmh) { 
+            return useMiles ? Math.round(kmh * 0.621371) + " mph" : Math.round(kmh) + " km/h"; 
+        }
+
+        function geoAddr(addr, cb) {
+            var complete = false;
+            var fallbackStarted = false;
+            function finish(result) {
+                if (complete) return;
+                complete = true;
+                cb(result);
+            }
+            function fallback() {
+                if (fallbackStarted || complete) return;
+                fallbackStarted = true;
+                var y = new XMLHttpRequest();
+                y.open('GET', 'https://photon.komoot.io/api/?q=' + encodeURIComponent(addr), true);
+                y.timeout = 10000;
+                y.onload = function() {
+                    try {
+                        var pd = y.status === 200 ? JSON.parse(y.responseText) : null;
+                        var f = pd && pd.features && pd.features[0];
+                        if (!f) return finish(null);
+                        var nm = f.properties.name || f.properties.city || f.properties.country || addr;
+                        if (f.properties.street && f.properties.housenumber) nm = f.properties.housenumber + " " + f.properties.street + ", " + nm;
+                        finish({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], name: nm });
+                    } catch (error) {
+                        finish(null);
+                    }
+                };
+                y.onerror = y.ontimeout = function() { finish(null); };
+                y.send();
+            }
+            var x = new XMLHttpRequest();
+            x.open('GET', 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(addr), true);
+            x.timeout = 10000;
+            x.onload = function() {
+                try {
+                    var d = x.status === 200 ? JSON.parse(x.responseText) : null;
+                    if (d && d.length > 0) {
+                        finish({ lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon), name: d[0].display_name || addr });
+                    } else fallback();
+                } catch (error) {
+                    fallback();
+                }
+            };
+            x.onerror = x.ontimeout = fallback;
+            x.send();
+        }
+        function moveMap(c, z) { map.setView(c, z); }
+        function wipeMap() { 
+            mLayer.clearLayers(); 
+            pLayer.clearLayers(); 
+            iLayer.clearLayers(); 
+            eLayer.clearLayers(); 
+            if (accCircle) map.removeLayer(accCircle);
+            accCircle = null;
+            if (tL) map.removeLayer(tL);
+            tL = null;
+        }
+
+        function dropPin(lat, lon, lbl, html, c, i) {
+            if (!c) c = '#58a6ff';
+            if (!i) i = 'map-marker';
+            L.marker([lat, lon], { 
+                icon: L.divIcon({ 
+                    html: '<i class="fas fa-' + i + '" style="color:' + c + ';font-size:24px;text-shadow:0 0 4px rgba(0,0,0,0.8);"></i>', 
+                    className: 'custom-fa-icon', 
+                    iconSize: [24, 24], 
+                    iconAnchor: [12, 24] 
+                }) 
+            }).addTo(mLayer).bindPopup(html).bindTooltip(lbl);
+        }
+
+        function runSearch() {
+            var q = document.getElementById('search-query').value;
+            if (!q) return;
+            document.getElementById('search-status').innerHTML = '<div class="caption">Searching...</div>';
+            geoAddr(q, function(res) {
+                if (res) {
+                    wipeMap(); 
+                    moveMap([res.lat, res.lon], 15);
+                    var safeName = escapeHTML(res.name);
+                    window.currentSearchResult = { name: res.name, lat: res.lat, lon: res.lon };
+                    document.getElementById('save-favorite').disabled = false;
+                    dropPin(res.lat, res.lon, safeName.substring(0, 60), '<b>' + safeName + '</b><br>' + res.lat.toFixed(5) + ', ' + res.lon.toFixed(5));
+                    document.getElementById('search-status').innerHTML = '<div class="success-msg">Found: ' + safeName.substring(0, 80) + '</div>';
+                } else {
+                    document.getElementById('search-status').innerHTML = '<div class="error-msg">Location not found.</div>';
+                }
+            });
+        }
+
+        function throwPearl(v) {
+            if (!v) return;
+            var p = v.split(',');
+            wipeMap(); 
+            moveMap([parseFloat(p[0]), parseFloat(p[1])], 16);
+            dropPin(parseFloat(p[0]), parseFloat(p[1]), p[2], '<b>Teleported to: ' + p[2] + '</b>', '#bc8cff', p[3]);
+        }
+
+        function findMe() {
+            document.getElementById('geo-status').innerHTML = '<div class="caption">Locating...</div>';
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(pos) {
+                    var la = pos.coords.latitude, lo = pos.coords.longitude, ac = pos.coords.accuracy;
+                    wipeMap(); 
+                    moveMap([la, lo], 15);
+                    dropPin(la, lo, "My Location", '<b>You are here</b><br>' + la.toFixed(5) + ', ' + lo.toFixed(5) + '<br>Acc: ' + ac.toFixed(0) + ' m');
+                    if (ac) accCircle = L.circle([la, lo], { radius: ac, color: "#1f6feb", fillColor: "#1f6feb", fillOpacity: 0.12, weight: 1 }).addTo(map);
+                    document.getElementById('geo-status').innerHTML = '<div class="success-msg">Located you at ' + la.toFixed(5) + ', ' + lo.toFixed(5) + '</div>';
+                    if (ac > 200) document.getElementById('geo-status').innerHTML += '<div class="warn-msg">Low accuracy. Try again?</div>';
+                }, function(e) { 
+                    document.getElementById('geo-status').innerHTML = '<div class="error-msg">Could not get your location: ' + escapeHTML(e.message) + '</div>'; 
+                }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+            } else document.getElementById('geo-status').innerHTML = '<div class="error-msg">Location sharing is not supported in this browser.</div>';
+        }
+
+        function calcRoute() {
+            var s = document.getElementById('origin-input').value, d = document.getElementById('dest-input').value, m = document.getElementById('mode-select').value;
+            if (!s || !d) { 
+                document.getElementById('dir-status').innerHTML = '<div class="warn-msg">Need both start and dest.</div>'; 
+                return; 
+            }
+            if (!ORS_KEY || ORS_KEY === "YOUR_ORS_API_KEY") {
+                document.getElementById('dir-status').innerHTML = '<div class="error-msg">Directions need an OpenRouteService key in the page configuration.</div>';
+                return;
+            }
+            document.getElementById('dir-status').innerHTML = '<div class="caption">Calculating...</div>';
+            document.getElementById('dir-results').innerHTML = '';
+
+            var count = 0;
+            var results = [null, null];
+            
+            function done() {
+                count++;
+                if (count < 2) return;
+                if (!results[0] || !results[1]) { 
+                    document.getElementById('dir-status').innerHTML = '<div class="error-msg">Geocoding failed.</div>'; 
+                    return; 
+                }
+
+                var x = new XMLHttpRequest();
+                x.open('POST', 'https://api.openrouteservice.org/v2/directions/' + m + '/geojson', true);
+                x.setRequestHeader('Authorization', ORS_KEY);
+                x.setRequestHeader('Content-Type', 'application/json');
+                x.onload = function() {
+                    if (x.status === 200) {
+                        var data = JSON.parse(x.responseText);
+                        var f = data.features[0];
+                        var c = f.geometry.coordinates.map(function(p) { return [p[1], p[0]]; });
+                        var s = f.properties.summary;
+                        var dK = s.distance / 1000;
+                        var dM = (s.duration / 60).toFixed(1);
+                        
+                        wipeMap(); 
+                        var routeLine = L.polyline(c, { color: "#388bfd", weight: 5, opacity: 0.85 });
+                        pLayer.addLayer(routeLine);
+                        dropPin(results[0].lat, results[0].lon, "Start", '<b>Start</b><br>' + escapeHTML(results[0].name.substring(0, 80)), '#3fb950', 'play');
+                        dropPin(results[1].lat, results[1].lon, "End", '<b>End</b><br>' + escapeHTML(results[1].name.substring(0, 80)), '#f85149', 'flag');
+                        map.fitBounds(routeLine.getBounds(), { padding: [32, 32] });
+                        
+                        var iTime = (dK / 120 * 60).toFixed(1);
+                        var bTime = (dK / 1000 * 60).toFixed(1);
+                        document.getElementById('dir-status').innerHTML = '';
+                        document.getElementById('dir-results').innerHTML = '<div class="route-card">Dist: <b>' + fmtDist(dK) + '</b> | Time: <b>' + dM + ' min</b></div><div class="route-card" style="border-left-color:#bc8cff;"><b>NOVA Estimates:</b><br>- Iron Man Suit: ' + (iTime > 0.1 ? iTime : 0.1) + ' mins<br>- Bifrost: ' + (bTime > 0.1 ? bTime : 0.1) + ' mins</div>';
+                    } else {
+                        document.getElementById('dir-status').innerHTML = '<div class="error-msg">Routing err.</div>';
+                    }
+                };
+                x.send(JSON.stringify({ coordinates: [[results[0].lon, results[0].lat], [results[1].lon, results[1].lat]] }));
+            }
+
+            geoAddr(s, function(r) { results[0] = r; done(); });
+            geoAddr(d, function(r) { results[1] = r; done(); });
+        }
+
+        function trCol(c, f) { 
+            var r = c / f; 
+            if (r >= 0.9) return "green"; 
+            if (r >= 0.6) return "orange"; 
+            return "red"; 
+        }
+
+        function getTraffic() {
+            var l = document.getElementById('traffic-loc').value;
+            var sL = document.getElementById('show-layer').checked;
+            var sI = document.getElementById('show-incidents').checked;
+            if (!l) return;
+            if (!T_KEY || T_KEY === "YOUR_TOMTOM_API_KEY") {
+                document.getElementById('traffic-status').innerHTML = '<div class="error-msg">Traffic needs a TomTom API key in the page configuration.</div>';
+                return;
+            }
+            document.getElementById('traffic-status').innerHTML = '<div class="caption">Fetching...</div>';
+            
+            geoAddr(l, function(res) {
+                if (!res) { 
+                    document.getElementById('traffic-status').innerHTML = '<div class="error-msg">Not found.</div>'; 
+                    return; 
+                }
+                moveMap([res.lat, res.lon], 14);
+                if (tL) map.removeLayer(tL);
+                if (sL && T_KEY !== "YOUR_TOMTOM_API_KEY") tL = L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=' + T_KEY, { opacity: 0.7 }).addTo(map);
+                
+                var x = new XMLHttpRequest();
+                x.open('GET', 'https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=' + res.lat + ',' + res.lon + '&key=' + T_KEY, true);
+                x.onload = function() {
+                    if (x.status === 200) {
+                        var d = JSON.parse(x.responseText);
+                        var f = d.flowSegmentData;
+                        var c = trCol(f.currentSpeed, f.freeFlowSpeed);
+                        document.getElementById('traffic-results').innerHTML = '<div class="traffic-card traffic-' + c + '">Current: ' + fmtSpd(f.currentSpeed) + '<br>Free: ' + fmtSpd(f.freeFlowSpeed) + '<br>Closure: ' + (f.roadClosure ? 'Yes' : 'No') + '</div>';
+                    } else {
+                        document.getElementById('traffic-results').innerHTML = '<div class="error-msg">Flow fetch failed.</div>';
+                    }
+                };
+                x.send();
+
+                if (sI && T_KEY !== "YOUR_TOMTOM_API_KEY") {
+                    var rr = 0.1;
+                    var bb = (res.lon-rr)+','+(res.lat-rr)+','+(res.lon+rr)+','+(res.lat+rr);
+                    var y = new XMLHttpRequest();
+                    y.open('GET', 'https://api.tomtom.com/traffic/services/5/incidentDetails?bbox=' + bb + '&fields=%7Bincidents%7Btype,geometry%7Btype,coordinates%7D,properties%7BiconCategory,magnitudeOfDelay,events%7Bdescription,code,iconCategory%7D,startTime,endTime,from,to,length,delay,roadNumbers,timeValidity%7D%7D%7D&language=en-GB&t=1111&key=' + T_KEY, true);
+                    y.onload = function() {
+                        if (y.status === 200) {
+                            var incData = JSON.parse(y.responseText);
+                            var inc = incData.incidents || [];
+                            iLayer.clearLayers();
+                            for (var i = 0; i < inc.length; i++) {
+                                var co = inc[i].geometry.coordinates, p = inc[i].properties || {}, ev = p.events || [], ds = ev[0] ? ev[0].description : "Incident", dl = p.delay || 0;
+                                var la, lo;
+                                if (inc[i].geometry.type === "Point") { la = co[1]; lo = co[0]; } else { la = co[0][1]; lo = co[0][0]; }
+                                var safeDescription = escapeHTML(ds);
+                                L.circleMarker([la, lo], { radius: 8, color: "orange", fillColor: "orange", fillOpacity: 1 }).addTo(iLayer).bindPopup('<b>' + safeDescription + '</b><br>Delay: ' + dl + 's').bindTooltip(safeDescription);
+                            }
+                            if (inc.length > 0) document.getElementById('traffic-status').innerHTML = '<div class="warn-msg">' + inc.length + ' incidents nearby.</div>';
+                        }
+                    };
+                    y.send();
+                }
+            });
+        }
+
+        function findEV() {
+            var l = document.getElementById('ev-loc').value;
+            var rV = document.getElementById('ev-radius').value;
+            var rU = useMiles ? 'miles' : 'km';
+            if (!l) return;
+            document.getElementById('ev-status').innerHTML = '<div class="caption">Finding EVs...</div>';
+            if (OCM_KEY === "YOUR_OCM_API_KEY") { 
+                document.getElementById('ev-status').innerHTML = '<div class="error-msg">No OCM key.</div>'; 
+                return; 
+            }
+            
+            geoAddr(l, function(res) {
+                if (!res) { 
+                    document.getElementById('ev-status').innerHTML = '<div class="error-msg">Not found.</div>'; 
+                    return; 
+                }
+                wipeMap(); 
+                moveMap([res.lat, res.lon], 12);
+                dropPin(res.lat, res.lon, "Center", '<b>Search Area</b><br>' + res.name.substring(0, 60));
+                
+                var x = new XMLHttpRequest();
+                x.open('GET', 'https://api.openchargemap.io/v3/poi/?output=json&maxresults=50&compact=true&verbose=false&latitude=' + res.lat + '&longitude=' + res.lon + '&distance=' + rV + '&distanceunit=' + rU.toUpperCase() + '&key=' + OCM_KEY, true);
+                x.onload = function() {
+                    if (x.status === 200) {
+                        var d = JSON.parse(x.responseText);
+                        if (d && d.length > 0) {
+                            for (var i = 0; i < d.length; i++) {
+                                var a = d[i].AddressInfo, c = d[i].Connections || [];
+                                var cT = "Unknown";
+                                if (c.length > 0) {
+                                    var types = [];
+                                    for (var j = 0; j < c.length; j++) {
+                                        types.push(c[j].ConnectionType ? c[j].ConnectionType.Title : "Unknown");
+                                    }
+                                    cT = types.join(", ");
+                                }
+                                L.marker([a.Latitude, a.Longitude], { 
+                                    icon: L.divIcon({ 
+                                        html: '<i class="fas fa-charging-station" style="color:#3fb950;font-size:24px;text-shadow:0 0 4px rgba(0,0,0,0.8);"></i>', 
+                                        className: 'custom-fa-icon', 
+                                        iconSize: [24, 24], 
+                                        iconAnchor: [12, 24] 
+                                    }) 
+                                }).addTo(eLayer).bindPopup('<b>' + escapeHTML(a.Title) + '</b><br>' + escapeHTML(a.AddressLine1 || 'N/A') + '<br>' + escapeHTML(cT) + '<br>Conns: ' + c.length).bindTooltip(escapeHTML(a.Title));
+                            }
+                            document.getElementById('ev-status').innerHTML = '<div class="success-msg">Found ' + d.length + ' EVs.</div>';
+                        } else {
+                            document.getElementById('ev-status').innerHTML = '<div class="warn-msg">No EVs found.</div>';
+                        }
+                    } else {
+                        document.getElementById('ev-status').innerHTML = '<div class="error-msg">EV fetch err.</div>';
+                    }
+                };
+                x.send();
+            });
+        }
+
+        var clickLL = null;
+        map.on('click', function(e) { 
+            clickLL = e.latlng; 
+            document.getElementById('click-coords').innerText = e.latlng.lat.toFixed(5) + ', ' + e.latlng.lng.toFixed(5); 
+            document.getElementById('click-popup').style.display = 'block'; 
+        });
+
+        function setOriginFromClick() { 
+            if (!clickLL) return;
+            document.querySelector('.tab-btn[data-tab="Directions"]').click(); 
+            document.getElementById('origin-input').value = clickLL.lat.toFixed(5) + ', ' + clickLL.lng.toFixed(5); 
+            document.getElementById("click-popup").style.display = 'none'; 
+        }
+        function setDestFromClick() { 
+            if (!clickLL) return;
+            document.querySelector('.tab-btn[data-tab="Directions"]').click(); 
+            document.getElementById('dest-input').value = clickLL.lat.toFixed(5) + ', ' + clickLL.lng.toFixed(5); 
+            document.getElementById('click-popup').style.display = 'none'; 
+        }
+
+        function trafficFromClick() {
+            if (T_KEY === "YOUR_TOMTOM_API_KEY") return alert("No TomTom key.");
+            var x = new XMLHttpRequest();
+            x.open('GET', 'https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=' + clickLL.lat + ',' + clickLL.lng + '&key=' + T_KEY, true);
+            x.onload = function() {
+                if (x.status === 200) {
+                    var d = JSON.parse(x.responseText);
+                    var f = d.flowSegmentData;
+                    var c = trCol(f.currentSpeed, f.freeFlowSpeed);
+                    alert("Speed: " + fmtSpd(f.currentSpeed) + " / " + fmtSpd(f.freeFlowSpeed) + " | Closure: " + (f.roadClosure ? 'Yes' : 'No'));
+                } else {
+                    alert("Traffic fetch failed.");
+                }
+            };
+            x.send();
+            document.getElementById('click-popup').style.display = 'none';
+        }
+
+        function dropPinFromClick() { 
+            dropPin(clickLL.lat, clickLL.lng, 'Pin', clickLL.lat.toFixed(5) + ', ' + clickLL.lng.toFixed(5), '#f85149', 'map-pin'); 
+            document.getElementById('click-popup').style.display = 'none'; 
+        }
+    </script>
+
+    <script>
+        (function() {
+            var doc = window.document;
+            if (doc.getElementById('mrbunny-fab')) return;
+            var OKEY = OR_KEY; 
+            var CAT = "- Map styles: OpenStreetMap, CartoDB, Stadia, Esri\n- Traffic around World\n- Directions\n- Search\n- User location\n- EV Stations\n- Logo is MrBunny!";
+            var SYS = "You are MrBunny, AI assistant by Koushik Tummepalli for Nova Maps. Help with maps, nav, traffic, EV, history. Connect to GoW, MC, MARVEL. Feat:\n" + CAT + "\nWebsite: https://mrbunnyai-koushiktummepalli.vercel.app/. Short, PG-13 English answers.";
+            var st = doc.createElement('style');
+            st.textContent = '#mrbunny-fab{position:fixed;bottom:24px;right:24px;width:54px;height:54px;background:#0d0d0d;border-radius:50%;border:2px solid #2a2a2a;font-size:1.45rem;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:2147483647;transition:transform .15s;user-select:none;}#mrbunny-fab:hover{transform:scale(1.1);}#mrbunny-panel{position:fixed;bottom:90px;right:24px;width:320px;height:430px;background:#0d0d0d;border:1px solid #222;border-radius:6px;box-shadow:0 10px 44px rgba(0,0,0,.9);z-index:2147483646;display:none;flex-direction:column;overflow:hidden;font-family:"DM Sans","Segoe UI",sans-serif;}#mrbunny-panel.bopen{display:flex;}#bhdr{background:#111;padding:12px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #1a1a1a;flex-shrink:0;}#bav{width:32px;height:32px;background:#1a1a1a;border-radius:50%;border:1px solid #2e2e2e;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}#bhtx{flex:1;}#btitle{color:#f0f0f0;font-weight:700;font-size:.88rem;}#bsub{color:#444;font-size:.65rem;margin-top:1px;}#bdot{width:7px;height:7px;background:#3ecf8e;border-radius:50%;}#bmsgs{flex:1;overflow-y:auto;padding:12px 10px;display:flex;flex-direction:column;gap:8px;background:#0d0d0d;}#bmsgs::-webkit-scrollbar{width:3px;}#bmsgs::-webkit-scrollbar-thumb{background:#222;border-radius:2px;}.bwb{display:flex;flex-direction:column;align-items:flex-start;}.bwu{display:flex;flex-direction:column;align-items:flex-end;}.blb{font-size:.6rem;color:#333;margin-bottom:2px;}.blu{font-size:.6rem;color:#7a6020;margin-bottom:2px;}.bbot{background:#161616;color:#ccc;border:1px solid #1f1f1f;border-radius:2px 10px 10px 10px;padding:8px 11px;font-size:.8rem;line-height:1.55;max-width:93%;}.busr{background:#C4973B;color:#0d0d0d;border-radius:10px 2px 10px 10px;padding:8px 11px;font-size:.8rem;line-height:1.55;max-width:93%;font-weight:600;}.btyp{color:#333;font-size:.75rem;font-style:italic;padding:2px;}#bbar{display:flex;border-top:1px solid #1a1a1a;background:#111;flex-shrink:0;}#binp{flex:1;background:transparent;border:none;outline:none;color:#ddd;font-size:.82rem;padding:11px 12px;font-family:inherit;}#binp::placeholder{color:#333;}#bbtn{background:#C4973B;border:none;color:#0d0d0d;font-weight:700;font-size:.9rem;padding:0 16px;cursor:pointer;transition:background .15s;}#bbtn:hover{background:#d4a84b;}#bbtn:disabled{background:#222;color:#444;cursor:not-allowed;}';
+            doc.head.appendChild(st);
+            var fab = doc.createElement('button');
+            fab.id = 'mrbunny-fab'; 
+            fab.type = 'button';
+            fab.setAttribute('aria-label', 'Open MrBunny AI chat');
+            fab.innerHTML = '<img src="./MrBunnyAI.png" alt="">';
+            doc.body.appendChild(fab);
+            
+            var panel = doc.createElement('div'); 
+            panel.id = 'mrbunny-panel';
+            var hdr = doc.createElement('div'); 
+            hdr.id = 'bhdr';
+            hdr.innerHTML = '<div id="bav"><img src="./MrBunnyAI.png" alt=""></div><div id="bhtx"><div id="btitle">MrBunny AI</div><div id="bsub">Your Maps Navigator</div></div><div id="bdot"></div>';
+            var msgs = doc.createElement('div'); 
+            msgs.id = 'bmsgs';
+            var welcome = doc.createElement('div'); 
+            welcome.className = 'bwb';
+            welcome.innerHTML = '<div class="blb">MrBunny</div><div class="bbot">Hey! I\'m MrBunny, your Nova Maps assistant. Ask me about places, directions, traffic, EV stations, map styles, or what you can do here.</div>';
+            msgs.appendChild(welcome);
+            var bar = doc.createElement('div'); 
+            bar.id = 'bbar';
+            var inp = doc.createElement('input'); 
+            inp.id='binp'; 
+            inp.type='text'; 
+            inp.placeholder='Ask MrBunny anything...';
+            var btn = doc.createElement('button'); 
+            btn.id='bbtn'; 
+            btn.textContent='➤';
+            bar.appendChild(inp); 
+            bar.appendChild(btn);
+            panel.appendChild(hdr); 
+            panel.appendChild(msgs); 
+            panel.appendChild(bar);
+            doc.body.appendChild(panel);
+            fab.addEventListener('click', function() { 
+                panel.classList.toggle('bopen'); 
+                if (panel.classList.contains('bopen')) inp.focus(); 
+            });
+            
+            var hist = [];
+            var MODELS = ['openai/gpt-oss-120b:free', 'openai/gpt-oss-20b:free', 'google/gemma-3-27b-it:free', 'meta-llama/llama-3.3-8b-instruct:free'];
+            
+            function scrollBot() { msgs.scrollTop = msgs.scrollHeight; }
+            function mkBubble(role, text) { 
+                var w = doc.createElement('div'); 
+                w.className = role==='user' ? 'bwu' : 'bwb'; 
+                var l = doc.createElement('div'); 
+                l.className = role==='user' ? 'blu' : 'blb'; 
+                l.textContent = role==='user' ? 'You' : 'MrBunny'; 
+                var b = doc.createElement('div'); 
+                b.className = role==='user' ? 'busr' : 'bbot'; 
+                b.textContent = text; 
+                w.appendChild(l); 
+                w.appendChild(b); 
+                msgs.appendChild(w); 
+                scrollBot(); 
+            }
+            
+            function setTyping(on) { 
+                var t = doc.getElementById('btyp'); 
+                if (on && !t) {
+                    var e = doc.createElement('div'); 
+                    e.id = 'btyp'; 
+                    e.className = 'btyp'; 
+                    e.textContent = 'MrBunny is thinking...'; 
+                    msgs.appendChild(e); 
+                    scrollBot();
+                } else if (!on && t) {
+                    t.remove();
+                }
+            }
+            
+            function localAnswer(text) { 
+                var q = text.toLowerCase(); 
+                if (q.indexOf('who made you') !== -1 || q.indexOf('who created you') !== -1 || q.indexOf('who built you') !== -1) { 
+                    return 'Koushik Tummepalli made me for Nova Maps.'; 
+                } 
+                return null; 
+            }
+            
+            function send() {
+                var text = inp.value.trim(); 
+                if (!text) return;
+                inp.value = ''; 
+                inp.disabled = true; 
+                btn.disabled = true;
+                mkBubble('user', text); 
+
+                var localReply = localAnswer(text);
+                if (localReply) { 
+                    mkBubble('assistant', localReply); 
+                    hist.push({role: 'user', content: text}); 
+                    hist.push({role: 'assistant', content: localReply}); 
+                    inp.disabled = false; 
+                    btn.disabled = false; 
+                    inp.focus(); 
+                    return; 
+                }
+                
+                var messages = [{role: 'system', content: SYS}];
+                for (var i = 0; i < hist.length; i++) {
+                    messages.push({role: hist[i].role, content: hist[i].content});
+                }
+                messages.push({role: 'user', content: text});
+                
+                setTyping(true);
+
+                if (!OKEY || OKEY === "YOUR_OPENROUTER_API_KEY") { 
+                    setTyping(false); 
+                    mkBubble('assistant', 'Chat needs an OpenRouter key configured for this site.');
+                    inp.disabled = false;
+                    btn.disabled = false;
+                    inp.focus();
+                    return; 
+                }
+
+                var lastErr = 'OR failed';
+                var modelIndex = 0;
+
+                function tryModel() {
+                    if (modelIndex >= MODELS.length) {
+                        setTyping(false);
+                        mkBubble('assistant', 'OR is down. Try later.');
+                        inp.disabled = false; 
+                        btn.disabled = false; 
+                        inp.focus();
+                        return;
+                    }
+
+                    var model = MODELS[modelIndex];
+                    var x = new XMLHttpRequest();
+                    x.open('POST', "https://openrouter.ai/api/v1/chat/completions", true);
+                    x.setRequestHeader('Content-Type', 'application/json');
+                    x.setRequestHeader('Authorization', 'Bearer ' + OKEY);
+                    x.setRequestHeader('HTTP-Referer', window.location.href);
+                    x.setRequestHeader('X-Title', 'MrBunny');
+                    
+                    x.onload = function() {
+                        if (x.status === 200) {
+                            var data = JSON.parse(x.responseText);
+                            if (data.choices && data.choices[0] && data.choices[0].message) {
+                                setTyping(false);
+                                mkBubble('assistant', data.choices[0].message.content);
+                                hist.push({role: 'user', content: text});
+                                hist.push({role: 'assistant', content: data.choices[0].message.content});
+                                inp.disabled = false; 
+                                btn.disabled = false; 
+                                inp.focus();
+                            } else {
+                                modelIndex++;
+                                tryModel();
+                            }
+                        } else {
+                            modelIndex++;
+                            tryModel();
+                        }
+                    };
+                    
+                    x.onerror = function() {
+                        modelIndex++;
+                        tryModel();
+                    };
+                    
+                    x.send(JSON.stringify({ model: model, messages: messages }));
+                }
+
+                tryModel();
+            }
+
+            btn.addEventListener('click', send);
+            inp.addEventListener('keydown', function(e){ if(e.key === 'Enter') send(); });
+        })();
+    </script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBZq_TsB3k8UUmhwEMfN5VHxyoG2P6W04s",
+            authDomain: "mrbunnyai.firebaseapp.com",
+            projectId: "mrbunnyai",
+            storageBucket: "mrbunnyai.firebasestorage.app",
+            messagingSenderId: "839402393180",
+            appId: "1:839402393180:web:03d2c074936b2ed4aae099",
+            measurementId: "G-QV47MYL8W0"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        const authButton = document.getElementById("auth-button");
+        const authStatus = document.getElementById("auth-status");
+        const favoriteButton = document.getElementById("save-favorite");
+        const favoriteList = document.getElementById("favorite-list");
+        let currentUser = null;
+
+        function showFirebaseError(error) {
+            if (error?.code === "auth/unauthorized-domain") {
+                authStatus.textContent = "Add this site's Vercel domain to Firebase Authentication's authorized domains.";
+            } else if (error?.code === "permission-denied" || error?.code === "firestore/permission-denied") {
+                authStatus.textContent = "Firebase needs the Nova Maps Firestore rules before it can sync your data.";
+            } else {
+                authStatus.textContent = "Firebase could not sync just now. Please try again.";
+            }
+        }
+
+        async function saveMapSettings() {
+            if (!currentUser) return;
+            const mapStyle = document.getElementById("base-layer-select").value;
+            const units = document.querySelector(".unit-btn.active")?.dataset.unit || "metric";
+            try {
+                await setDoc(doc(db, "users", currentUser.uid, "mapSettings", "preferences"), {
+                    mapStyle,
+                    units,
+                    updatedAt: Date.now()
+                });
+                authStatus.textContent = "Signed in as " + (currentUser.displayName || currentUser.email) + " · map settings synced.";
+            } catch (error) {
+                showFirebaseError(error);
+            }
+        }
+
+        function renderFavorites(favorites) {
+            favoriteList.replaceChildren();
+            if (!favorites.length) {
+                const empty = document.createElement("div");
+                empty.className = "caption";
+                empty.textContent = currentUser ? "No saved places yet." : "Sign in to see your saved places.";
+                favoriteList.append(empty);
+                return;
+            }
+            favorites.forEach((favorite) => {
+                const row = document.createElement("div");
+                row.className = "favorite-row";
+                const open = document.createElement("button");
+                open.className = "favorite-open";
+                open.type = "button";
+                open.textContent = favorite.name;
+                open.addEventListener("click", () => {
+                    window.wipeMap();
+                    window.moveMap([favorite.latitude, favorite.longitude], 15);
+                    const safeName = window.escapeHTML(favorite.name);
+                    window.dropPin(favorite.latitude, favorite.longitude, favorite.name, "<b>" + safeName + "</b><br>" + window.escapeHTML(favorite.address));
+                    if (window.matchMedia("(max-width: 760px)").matches) document.getElementById("mobile-menu").click();
+                });
+                const remove = document.createElement("button");
+                remove.className = "favorite-delete";
+                remove.type = "button";
+                remove.textContent = "×";
+                remove.setAttribute("aria-label", "Remove " + favorite.name + " from saved places");
+                remove.addEventListener("click", async () => {
+                    try {
+                        await deleteDoc(doc(db, "users", currentUser.uid, "mapFavorites", favorite.id));
+                        await loadFavorites();
+                    } catch (error) {
+                        showFirebaseError(error);
+                    }
+                });
+                row.append(open, remove);
+                favoriteList.append(row);
+            });
+        }
+
+        async function loadFavorites() {
+            if (!currentUser) return renderFavorites([]);
+            try {
+                const snapshot = await getDocs(query(collection(db, "users", currentUser.uid, "mapFavorites"), orderBy("createdAt", "desc")));
+                renderFavorites(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+            } catch (error) {
+                showFirebaseError(error);
+            }
+        }
+
+        async function restoreMapSettings() {
+            if (!currentUser) return;
+            try {
+                const snapshot = await getDoc(doc(db, "users", currentUser.uid, "mapSettings", "preferences"));
+                if (!snapshot.exists()) return;
+                const settings = snapshot.data();
+                window.mapSettingsRestoring = true;
+                if (settings.mapStyle && document.getElementById("base-layer-select").querySelector('option[value="' + CSS.escape(settings.mapStyle) + '"]')) {
+                    document.getElementById("base-layer-select").value = settings.mapStyle;
+                    window.changeBaseLayer(settings.mapStyle);
+                }
+                if (settings.units === "imperial" || settings.units === "metric") window.setUnit(settings.units);
+            } catch (error) {
+                showFirebaseError(error);
+            } finally {
+                window.mapSettingsRestoring = false;
+            }
+        }
+
+        favoriteButton.addEventListener("click", async () => {
+            const place = window.currentSearchResult;
+            if (!currentUser) {
+                authStatus.textContent = "Sign in with Google first to save this place.";
+                return;
+            }
+            if (!place) return;
+            try {
+                const favorite = doc(collection(db, "users", currentUser.uid, "mapFavorites"));
+                await setDoc(favorite, {
+                    name: place.name.slice(0, 120),
+                    address: place.name.slice(0, 300),
+                    latitude: Number(place.lat),
+                    longitude: Number(place.lon),
+                    createdAt: Date.now()
+                });
+                authStatus.textContent = "Place saved to your account.";
+                await loadFavorites();
+            } catch (error) {
+                showFirebaseError(error);
+            }
+        });
+
+        document.getElementById("base-layer-select").addEventListener("change", saveMapSettings);
+        document.querySelectorAll(".unit-btn").forEach((button) => button.addEventListener("click", saveMapSettings));
+
+        authButton.addEventListener("click", async () => {
+            authButton.disabled = true;
+            try {
+                if (currentUser) await signOut(auth);
+                else if (window.matchMedia("(max-width: 760px)").matches) await signInWithRedirect(auth, provider);
+                else await signInWithPopup(auth, provider);
+            } catch (error) {
+                if (error?.code === "auth/popup-blocked" || error?.code === "auth/operation-not-supported-in-this-environment") {
+                    try { await signInWithRedirect(auth, provider); return; }
+                    catch (redirectError) { showFirebaseError(redirectError); }
+                } else {
+                    showFirebaseError(error);
+                }
+            } finally {
+                authButton.disabled = false;
+            }
+        });
+
+        getRedirectResult(auth).catch(showFirebaseError);
+        onAuthStateChanged(auth, async (user) => {
+            currentUser = user;
+            authButton.textContent = user ? "Sign out of Google" : "Sign in with Google";
+            authButton.setAttribute("aria-label", user ? "Sign out of Google" : "Sign in with Google");
+            authStatus.textContent = user ? "Signed in as " + (user.displayName || user.email) + " · favorites and settings sync." : "Sign in to save favorites and sync map settings.";
+            if (user) {
+                await restoreMapSettings();
+                await loadFavorites();
+            } else {
+                renderFavorites([]);
+            }
+        });
+    </script>
+</body>
+</html>

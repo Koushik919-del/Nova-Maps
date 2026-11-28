@@ -2,7 +2,8 @@
 <html>
 <head>
 <meta charset="utf-8">
-<style>*{box-sizing:border-box;margin:0;padding:0;}body{background:transparent;overflow:hidden;}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>*{box-sizing:border-box;margin:0;padding:0;}body{background:transparent;overflow:hidden;}#mrbunny-fab img,#bav img{width:100%;height:100%;object-fit:contain;border-radius:50%;}@media(max-width:600px){#mrbunny-panel{right:12px!important;bottom:78px!important;width:min(360px,calc(100vw - 24px))!important;height:min(440px,calc(100dvh - 104px))!important;}#mrbunny-fab{right:14px!important;bottom:max(14px,env(safe-area-inset-bottom))!important;}}</style>
 </head>
 <body>
 <script>
@@ -20,15 +21,16 @@
     "- It can get Directions to places from places.",
     "- It can search locations.",
     "- It can find your location.",
-    "- MrBunny AI logo is 🐰, and the Nova Maps logo is 🗺️!",
+    "- The MrBunny AI logo is the official bunny mark, and the Nova Maps logo is a map.",
   ].join("\n");
 
-  var SYS = "You are MrBunny, an AI assistant made by Koushik Tummepalli for Nova Maps. Help people use Nova Maps, search for places, understand locations, get directions, check traffic, and learn basic history or context about places. Stay focused on maps, navigation, geography, and location help. Be warm, concise, and practical. Nova Maps features:\n\n" + CATALOGUE + "\n\nYour solo website is https://mrbunnyai-v2.streamlit.app/. Answer directly and clearly in English, unless the user requests a different langauge. Keep your answers accurate and do not invent anything. Keep your answers short. Do NOT in any case not be un family friendly. ALWAYS be PG! Good luck!";
+  var SYS = "You are MrBunny, an AI assistant made by Koushik Tummepalli for Nova Maps. Help people use Nova Maps, search for places, understand locations, get directions, check traffic, and learn basic history or context about places. Stay focused on maps, navigation, geography, and location help. Be warm, concise, and practical. Nova Maps features:\n\n" + CATALOGUE + "\n\nYour solo website is https://mrbunnyai-koushiktummepalli.vercel.app/. Answer directly and clearly in English, unless the user requests a different language. Keep your answers accurate and do not invent anything. Keep your answers short and family friendly.";
 
   var st = doc.createElement('style');
   st.textContent =
     '#mrbunny-fab{position:fixed;bottom:24px;right:24px;width:54px;height:54px;background:#0d0d0d;border-radius:50%;border:2px solid #2a2a2a;font-size:1.45rem;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:2147483647;transition:transform .15s;user-select:none;}' +
     '#mrbunny-fab:hover{transform:scale(1.1);}' +
+    '#mrbunny-fab{padding:0;overflow:hidden;}' +
     '#mrbunny-panel{position:fixed;bottom:90px;right:24px;width:320px;height:430px;background:#0d0d0d;border:1px solid #222;border-radius:6px;box-shadow:0 10px 44px rgba(0,0,0,.9);z-index:2147483646;display:none;flex-direction:column;overflow:hidden;font-family:"DM Sans","Segoe UI",sans-serif;}' +
     '#mrbunny-panel.bopen{display:flex;}' +
     '#bhdr{background:#111;padding:12px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #1a1a1a;flex-shrink:0;}' +
@@ -49,17 +51,19 @@
     '#bbtn:hover{background:#d4a84b;}#bbtn:disabled{background:#222;color:#444;cursor:not-allowed;}';
   doc.head.appendChild(st);
 
-  var fab = doc.createElement('div');
+  var fab = doc.createElement('button');
   fab.id = 'mrbunny-fab';
-  fab.textContent = '\uD83D\uDC30';
+  fab.type = 'button';
+  fab.setAttribute('aria-label', 'Open MrBunny AI chat');
+  fab.innerHTML = '<img src="./MrBunnyAI.png" alt="">';
   doc.body.appendChild(fab);
 
   var panel = doc.createElement('div'); panel.id = 'mrbunny-panel';
   var hdr = doc.createElement('div'); hdr.id = 'bhdr';
-  hdr.innerHTML = '<div id="bav">\uD83D\uDC30</div><div id="bhtx"><div id="btitle">MrBunny AI</div><div id="bsub">Your Maps Navigator</div></div><div id="bdot"></div>';
+  hdr.innerHTML = '<div id="bav"><img src="./MrBunnyAI.png" alt=""></div><div id="bhtx"><div id="btitle">MrBunny AI</div><div id="bsub">Your Maps Navigator</div></div><div id="bdot"></div>';
   var msgs = doc.createElement('div'); msgs.id = 'bmsgs';
   var welcome = doc.createElement('div'); welcome.className = 'bwb';
-  welcome.innerHTML = '<div class="blb">MrBunny</div><div class="bbot">Hey! \uD83D\uDC30 I\'m MrBunny, your Nova Maps assistant. Ask me about places, directions, traffic, map styles, or what you can do here.</div>';
+  welcome.innerHTML = '<div class="blb">MrBunny</div><div class="bbot">Hey! I\'m MrBunny, your Nova Maps assistant. Ask me about places, directions, traffic, map styles, or what you can do here.</div>';
   msgs.appendChild(welcome);
   var bar = doc.createElement('div'); bar.id = 'bbar';
   var inp = doc.createElement('input'); inp.id='binp'; inp.type='text'; inp.placeholder='Ask MrBunny anything\u2026';
@@ -159,6 +163,7 @@
       if (!OPENROUTER_KEY || OPENROUTER_KEY === "[API_KEY]") {
         setTyping(false);
         mkBubble('assistant', 'MrBunny needs an OPENROUTER_API_KEY secret before I can answer live chat requests.');
+        inp.disabled=false; btn.disabled=false; inp.focus();
         return;
       }
 

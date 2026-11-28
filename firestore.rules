@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/chats/{chatId} {
+      allow read, delete: if owns(userId);
+      allow create, update: if owns(userId)
+        && request.resource.data.keys().hasOnly(['name', 'messages', 'updatedAt', 'backpackId'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.messages is list
+        && request.resource.data.messages.size() <= 120
+        && request.resource.data.updatedAt is number
+        && (!('backpackId' in request.resource.data) || request.resource.data.backpackId == null || request.resource.data.backpackId is string);
+    }
+
+    match /users/{userId}/backpacks/{backpackId} {
+      allow read, delete: if owns(userId);
+      allow create, update: if owns(userId)
+        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.createdAt is number
+        && request.resource.data.updatedAt is number;
+    }
+
+    match /users/{userId}/mapFavorites/{favoriteId} {
+      allow read, delete: if owns(userId);
+      allow create, update: if owns(userId)
+        && request.resource.data.keys().hasOnly(['name', 'address', 'latitude', 'longitude', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.address is string
+        && request.resource.data.address.size() <= 300
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && request.resource.data.createdAt is number;
+    }
+
+    match /users/{userId}/mapSettings/{settingId} {
+      allow read, delete: if owns(userId);
+      allow create, update: if owns(userId)
+        && settingId == 'preferences'
+        && request.resource.data.keys().hasOnly(['mapStyle', 'units', 'updatedAt'])
+        && request.resource.data.mapStyle in ['OpenStreetMap', 'CartoDB Dark', 'CartoDB Light', 'Stadia Terrain', 'Satellite (Esri)']
+        && request.resource.data.units in ['metric', 'imperial']
+        && request.resource.data.updatedAt is number;
+    }
+  }
+}
