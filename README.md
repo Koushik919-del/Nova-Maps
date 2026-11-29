@@ -6,8 +6,6 @@ Nova Maps is a browser map app with location search, directions, traffic, EV cha
 
 The Vercel site uses `index.html` as its entry point. Import this repository into Vercel with the project root set to the repository root and the framework preset set to **Other**. Leave the build and install commands blank; this is a static HTML app. `StarDanceVNovaMaps.html` redirects to the root page for older links.
 
-The Python files are the earlier Streamlit edition. Vercel's static deployment does not run them.
-
 ## Optional map services
 
 The base map and location search use public map services. Turn-by-turn directions, live traffic, and charging-station search need their provider API keys. The HTML contains placeholders, not working credentials. Do not paste private API keys into public client-side files; use restricted keys or a server-side proxy before enabling those services.
