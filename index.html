@@ -29,8 +29,10 @@
         #sidebar::-webkit-scrollbar { width: 6px; }
         #sidebar::-webkit-scrollbar-track { background: #0d1117; }
         #sidebar::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
-        #auth-button { margin: 8px 0 4px; min-height: 42px; }
-        #auth-status { min-height: 18px; color: #8b949e; font-size: .76rem; line-height: 1.45; overflow-wrap: anywhere; }
+        #auth-control { position:absolute; top:16px; right:18px; z-index:880; display:flex; flex-direction:column; align-items:flex-end; gap:5px; max-width:min(280px,calc(100% - 24px)); }
+        #auth-button { width:auto; min-height:42px; padding:8px 15px; border-color:#405674; background:#111d2eeb; box-shadow:0 5px 18px #02071355; white-space:nowrap; }
+        #auth-button:hover { background:#22344d; }
+        #auth-status { max-width:100%; min-height:18px; padding:4px 8px; border:1px solid #2b3d56; border-radius:8px; background:#101827e8; color:#aebbd0; font-size:.72rem; line-height:1.4; text-align:right; overflow-wrap:anywhere; }
         #favorite-list { display: grid; gap: 8px; margin-top: 12px; }
         .favorite-row { display: flex; align-items: stretch; gap: 7px; }
         .favorite-open { flex: 1; min-width: 0; border: 1px solid #30363d; border-radius: 6px; padding: 9px 10px; color: #c9d1d9; background: #0d1117; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
@@ -78,6 +80,9 @@
             body.sidebar-open #sidebar { transform: translateX(0); }
             #sidebar-close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #30363d; border-radius: 8px; color: #f0f6fc; background: #0d1117; font-size: 1.25rem; cursor: pointer; }
             #mobile-menu { position: absolute; top: 12px; left: 12px; z-index: 850; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #30363d; border-radius: 8px; color: #f0f6fc; background: #161b22; font-size: 1.35rem; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
+            #auth-control { top:12px; right:12px; max-width:min(240px,calc(100% - 72px)); }
+            #auth-button { min-height:40px; padding:7px 11px; font-size:.82rem; }
+            #auth-status { font-size:.68rem; }
             body.sidebar-open #sidebar-backdrop { position: fixed; inset: 0; z-index: 1000; display: block; border: 0; background: rgba(0,0,0,.56); }
             .leaflet-top.leaflet-left { top: 58px; }
             #click-popup { bottom: max(16px, env(safe-area-inset-bottom)); }
@@ -129,11 +134,6 @@
         <div class="main-title">Nova Maps</div>
         <div class="caption">Powered by OSM, TomTom, ORS, NOVA, MrBunnyAI</div>
         <button id="sidebar-close" type="button" aria-label="Close map menu">×</button>
-        <div class="sidebar-box account-box">
-            <button id="auth-button" class="btn btn-secondary" type="button">Sign in with Google</button>
-            <div id="auth-status" role="status" aria-live="polite">Sign in to save favorites and sync map settings.</div>
-        </div>
-
         <div class="tab-radio-group">
             <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="Search">Search</button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="Directions">Directions</button>
@@ -272,6 +272,10 @@
     <button id="sidebar-backdrop" type="button" aria-label="Close map menu"></button>
     <div id="main-content">
         <button id="mobile-menu" type="button" aria-label="Open map menu" aria-expanded="false">☰</button>
+        <div id="auth-control">
+            <button id="auth-button" class="btn btn-secondary" type="button">Sign in with Google</button>
+            <div id="auth-status" role="status" aria-live="polite">Sign in to save favorites and sync map settings.</div>
+        </div>
         <div id="map"></div>
 
         <div id="click-popup">
