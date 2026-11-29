@@ -33,6 +33,15 @@
         #auth-button { width:auto; min-height:42px; padding:8px 15px; border-color:#405674; background:#111d2eeb; box-shadow:0 5px 18px #02071355; white-space:nowrap; }
         #auth-button:hover { background:#22344d; }
         #auth-status { max-width:100%; min-height:18px; padding:4px 8px; border:1px solid #2b3d56; border-radius:8px; background:#101827e8; color:#aebbd0; font-size:.72rem; line-height:1.4; text-align:right; overflow-wrap:anywhere; }
+        body.embed-mode { display:block; min-height:100vh; min-height:100dvh; }
+        body.embed-mode #sidebar, body.embed-mode #sidebar-backdrop, body.embed-mode #mobile-menu, body.embed-mode #auth-control, body.embed-mode #click-popup, body.embed-mode #mrbunny-fab, body.embed-mode #mrbunny-panel { display:none !important; }
+        body.embed-mode #main-content { width:100vw; height:100vh; height:100dvh; }
+        body.embed-mode #map { width:100%; height:100%; }
+        .share-tools { display:grid; gap:9px; }
+        .share-tools p { margin:0; }
+        .share-tools input[type="number"] { width:100%; min-height:42px; padding:8px 10px; border:1px solid #344761; border-radius:10px; background:#0c1523; color:var(--text); }
+        .share-tools textarea { width:100%; min-height:92px; resize:vertical; padding:9px; border:1px solid #344761; border-radius:9px; background:#0c1523; color:var(--text); font: .72rem/1.45 ui-monospace,monospace; }
+        .share-status { min-height:18px; color:var(--muted); font-size:.74rem; line-height:1.45; }
         #favorite-list { display: grid; gap: 8px; margin-top: 12px; }
         .favorite-row { display: flex; align-items: stretch; gap: 7px; }
         .favorite-open { flex: 1; min-width: 0; border: 1px solid #30363d; border-radius: 6px; padding: 9px 10px; color: #c9d1d9; background: #0d1117; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
@@ -249,6 +258,27 @@
                 <div class="caption">Choose how distances and speeds are displayed.</div>
             </div>
             <div class="sidebar-box">
+                <h3 class="subheader">Share a map shape</h3>
+                <div class="share-tools">
+                    <p class="caption">Draw a circle or outline an area, then copy an iframe that shows it on another website.</p>
+                    <label for="share-shape-type">Shape to draw</label>
+                    <select id="share-shape-type">
+                        <option value="circle">Circle</option>
+                        <option value="polygon">Area outline</option>
+                    </select>
+                    <label for="share-circle-radius">Circle radius (metres)</label>
+                    <input type="number" id="share-circle-radius" min="50" max="50000" step="50" value="500">
+                    <div class="cols-2">
+                        <button class="btn" id="share-start-drawing" type="button">Start drawing</button>
+                        <button class="btn btn-secondary" id="share-finish-drawing" type="button" disabled>Finish area</button>
+                    </div>
+                    <button class="btn btn-secondary" id="share-cancel-drawing" type="button">Clear drawing</button>
+                    <div class="share-status" id="share-status" role="status" aria-live="polite">Choose a shape, then start drawing on the map.</div>
+                    <textarea id="share-embed-code" readonly aria-label="Map embed code" placeholder="Your embed code will appear here."></textarea>
+                    <button class="btn btn-secondary" id="share-copy-embed" type="button">Copy embed code</button>
+                </div>
+            </div>
+            <div class="sidebar-box">
                 <h3 class="subheader">Map Style</h3>
                 <select id="base-layer-select" onchange="changeBaseLayer(this.value)">
                     <option value="OpenStreetMap" selected>OpenStreetMap</option>
@@ -312,6 +342,20 @@
         var iLayer = L.layerGroup().addTo(map);
         var eLayer = L.layerGroup().addTo(map);
         var accCircle = null;
+        var embedLayer = L.featureGroup().addTo(map);
+        var shareMarkers = [];
+        var shareShapes = [];
+        var shareDrawMode = null;
+        var sharePolygonPoints = [];
+        var sharePolygonPreview = null;
+        var shareStatus = document.getElementById('share-status');
+        var embedParams = new URLSearchParams(window.location.search);
+        var isEmbedMode = embedParams.get('embed') === '1';
+        var embedData = {};
+        if (isEmbedMode) {
+            document.body.classList.add('embed-mode');
+            try { embedData = JSON.parse(embedParams.get('data') || '{}'); } catch (error) { embedData = {}; }
+        }
 
         var tOpts = {
             "OpenStreetMap": { u: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", a: "OSM" },
@@ -480,18 +524,24 @@
         function moveMap(c, z) { map.setView(c, z); }
         function wipeMap() {
             mLayer.clearLayers();
+            shareMarkers = [];
             pLayer.clearLayers();
             iLayer.clearLayers();
             eLayer.clearLayers();
+            embedLayer.clearLayers();
+            shareShapes = [];
             if (accCircle) map.removeLayer(accCircle);
             accCircle = null;
             if (tL) map.removeLayer(tL);
             tL = null;
+            updateShareEmbed();
         }
 
         function dropPin(lat, lon, lbl, html, c, i) {
             if (!c) c = '#58a6ff';
             if (!i) i = 'map-marker';
+            shareMarkers.push({ lat: Number(lat), lng: Number(lon), label: String(lbl || 'Map pin'), color: String(c) });
+            if (!isEmbedMode) updateShareEmbed();
             L.marker([lat, lon], {
                 icon: L.divIcon({
                     html: '<i class="fas fa-' + i + '" style="color:' + c + ';font-size:24px;text-shadow:0 0 4px rgba(0,0,0,0.8);"></i>',
@@ -500,6 +550,118 @@
                     iconAnchor: [12, 24]
                 })
             }).addTo(mLayer).bindPopup(html).bindTooltip(lbl);
+        }
+
+        function updateShareEmbed() {
+            var textarea = document.getElementById('share-embed-code');
+            if (!textarea) return;
+            var params = new URLSearchParams();
+            params.set('embed', '1');
+            params.set('data', JSON.stringify({ markers: shareMarkers, shapes: shareShapes }));
+            var url = window.location.origin + window.location.pathname + '?' + params.toString();
+            textarea.value = '<iframe title="Nova Maps interactive map" src="' + url.replace(/&/g, '&amp;') + '" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:480px;border:0;border-radius:16px" allowfullscreen></iframe>';
+        }
+
+        function validCoordinate(value, min, max) {
+            return Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max;
+        }
+
+        function renderEmbedData(data) {
+            var bounds = [];
+            (Array.isArray(data.markers) ? data.markers : []).forEach(function(item) {
+                if (!item || !validCoordinate(item.lat, -90, 90) || !validCoordinate(item.lng, -180, 180)) return;
+                var point = [Number(item.lat), Number(item.lng)];
+                var color = /^#[0-9a-f]{6}$/i.test(String(item.color || '')) ? item.color : '#b8f36b';
+                var marker = L.circleMarker(point, { radius: 9, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }).addTo(embedLayer);
+                var label = String(item.label || 'Location');
+                var popup = document.createElement('div');
+                var popupTitle = document.createElement('strong');
+                popupTitle.textContent = label;
+                popup.append(popupTitle);
+                if (item.address) {
+                    var popupAddress = document.createElement('div');
+                    popupAddress.textContent = String(item.address);
+                    popupAddress.style.marginTop = '4px';
+                    popup.append(popupAddress);
+                }
+                marker.bindTooltip(label).bindPopup(popup);
+                bounds.push(point);
+            });
+            (Array.isArray(data.shapes) ? data.shapes : []).forEach(function(shape) {
+                if (!shape || typeof shape !== 'object') return;
+                var layer = null;
+                if (shape.type === 'circle' && validCoordinate(shape.lat, -90, 90) && validCoordinate(shape.lng, -180, 180)) {
+                    var radius = Math.min(50000, Math.max(50, Number(shape.radius) || 500));
+                    layer = L.circle([Number(shape.lat), Number(shape.lng)], { radius: radius, color: '#8bc7ff', weight: 2, fillColor: '#83c8ff', fillOpacity: 0.14 });
+                } else if (shape.type === 'polygon' && Array.isArray(shape.points) && shape.points.length >= 3) {
+                    var points = shape.points.filter(function(point) { return Array.isArray(point) && validCoordinate(point[0], -90, 90) && validCoordinate(point[1], -180, 180); }).map(function(point) { return [Number(point[0]), Number(point[1])]; });
+                    if (points.length >= 3) layer = L.polygon(points, { color: '#8bc7ff', weight: 2, fillColor: '#83c8ff', fillOpacity: 0.14 });
+                }
+                if (layer) {
+                    layer.addTo(embedLayer);
+                    var layerBounds = layer.getBounds();
+                    if (layerBounds.isValid()) bounds.push(layerBounds.getSouthWest(), layerBounds.getNorthEast());
+                }
+            });
+            if (bounds.length) map.fitBounds(L.latLngBounds(bounds), { padding: [28, 28], maxZoom: 15 });
+            else if (validCoordinate(data.center && data.center[0], -90, 90) && validCoordinate(data.center && data.center[1], -180, 180)) map.setView([Number(data.center[0]), Number(data.center[1])], Math.min(18, Math.max(2, Number(data.zoom) || 12)));
+        }
+
+        function stopShareDrawing(message) {
+            shareDrawMode = null;
+            sharePolygonPoints = [];
+            if (sharePolygonPreview) map.removeLayer(sharePolygonPreview);
+            sharePolygonPreview = null;
+            document.getElementById('share-finish-drawing').disabled = true;
+            if (message && shareStatus) shareStatus.textContent = message;
+        }
+
+        document.getElementById('share-start-drawing').addEventListener('click', function() {
+            shareDrawMode = document.getElementById('share-shape-type').value;
+            sharePolygonPoints = [];
+            if (sharePolygonPreview) map.removeLayer(sharePolygonPreview);
+            sharePolygonPreview = null;
+            document.getElementById('share-finish-drawing').disabled = shareDrawMode !== 'polygon';
+            shareStatus.textContent = shareDrawMode === 'circle' ? 'Click the map once to place the circle.' : 'Click at least three points on the map, then choose Finish area.';
+        });
+
+        document.getElementById('share-finish-drawing').addEventListener('click', function() {
+            if (shareDrawMode !== 'polygon' || sharePolygonPoints.length < 3) {
+                shareStatus.textContent = 'An area needs at least three points.';
+                return;
+            }
+            L.polygon(sharePolygonPoints, { color: '#8bc7ff', weight: 2, fillColor: '#83c8ff', fillOpacity: 0.14 }).addTo(embedLayer);
+            shareShapes.push({ type: 'polygon', points: sharePolygonPoints.map(function(point) { return [point.lat, point.lng]; }) });
+            stopShareDrawing('Area added. Copy the updated embed code below.');
+            updateShareEmbed();
+        });
+
+        document.getElementById('share-cancel-drawing').addEventListener('click', function() {
+            stopShareDrawing('Drawing cleared.');
+            embedLayer.clearLayers();
+            shareMarkers = [];
+            shareShapes = [];
+            updateShareEmbed();
+        });
+
+        document.getElementById('share-copy-embed').addEventListener('click', async function() {
+            var textarea = document.getElementById('share-embed-code');
+            if (!textarea.value) updateShareEmbed();
+            try {
+                await navigator.clipboard.writeText(textarea.value);
+                shareStatus.textContent = 'Embed code copied. Paste it into the other website.';
+            } catch (error) {
+                textarea.focus();
+                textarea.select();
+                shareStatus.textContent = 'Select and copy the embed code above.';
+            }
+        });
+
+        if (isEmbedMode) {
+            renderEmbedData(embedData);
+            window.addEventListener('load', function() { map.invalidateSize(); });
+        } else {
+            updateShareEmbed();
         }
 
         function runSearch() {
@@ -730,6 +892,23 @@
 
         var clickLL = null;
         map.on('click', function(e) {
+            if (shareDrawMode === 'circle') {
+                var radiusInput = document.getElementById('share-circle-radius');
+                var radius = Math.min(50000, Math.max(50, Number(radiusInput.value) || 500));
+                L.circle(e.latlng, { radius: radius, color: '#8bc7ff', weight: 2, fillColor: '#83c8ff', fillOpacity: 0.14 }).addTo(embedLayer);
+                shareShapes.push({ type: 'circle', lat: e.latlng.lat, lng: e.latlng.lng, radius: radius });
+                stopShareDrawing('Circle added. Copy the updated embed code below.');
+                updateShareEmbed();
+                return;
+            }
+            if (shareDrawMode === 'polygon') {
+                sharePolygonPoints.push(e.latlng);
+                if (sharePolygonPreview) map.removeLayer(sharePolygonPreview);
+                sharePolygonPreview = L.polyline(sharePolygonPoints, { color: '#8bc7ff', dashArray: '6 6' }).addTo(map);
+                shareStatus.textContent = sharePolygonPoints.length + ' area points added. Add more points or finish the area.';
+                return;
+            }
+            if (isEmbedMode) return;
             clickLL = e.latlng;
             document.getElementById('click-coords').innerText = e.latlng.lat.toFixed(5) + ', ' + e.latlng.lng.toFixed(5);
             document.getElementById('click-popup').style.display = 'block';
