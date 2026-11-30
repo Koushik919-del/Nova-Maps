@@ -552,6 +552,27 @@
             }).addTo(mLayer).bindPopup(html).bindTooltip(lbl);
         }
 
+        if (!isEmbedMode && validCoordinate(embedParams.get('placeLat'), -90, 90) && validCoordinate(embedParams.get('placeLng'), -180, 180)) {
+            var linkedPlaceLat = Number(embedParams.get('placeLat'));
+            var linkedPlaceLng = Number(embedParams.get('placeLng'));
+            var linkedPlaceName = embedParams.get('placeName') || 'Selected location';
+            var linkedPlaceAddress = embedParams.get('placeAddress') || '';
+            var linkedPlacePopup = document.createElement('div');
+            var linkedPlaceTitle = document.createElement('strong');
+            linkedPlaceTitle.textContent = linkedPlaceName;
+            linkedPlacePopup.append(linkedPlaceTitle);
+            if (linkedPlaceAddress) {
+                var linkedPlaceAddressLine = document.createElement('div');
+                linkedPlaceAddressLine.textContent = linkedPlaceAddress;
+                linkedPlaceAddressLine.style.marginTop = '4px';
+                linkedPlacePopup.append(linkedPlaceAddressLine);
+            }
+            var linkedPlaceMarker = L.marker([linkedPlaceLat, linkedPlaceLng]).addTo(mLayer);
+            linkedPlaceMarker.bindTooltip(linkedPlaceName).bindPopup(linkedPlacePopup).openPopup();
+            shareMarkers.push({ lat: linkedPlaceLat, lng: linkedPlaceLng, label: linkedPlaceName, address: linkedPlaceAddress, color: '#b8f36b' });
+            map.setView([linkedPlaceLat, linkedPlaceLng], 15);
+        }
+
         function updateShareEmbed() {
             var textarea = document.getElementById('share-embed-code');
             if (!textarea) return;
