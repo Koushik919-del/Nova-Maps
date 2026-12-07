@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nova Maps</title>
+    <link rel="icon" href="./nova-maps-logo.png" type="image/png">
+    <link rel="apple-touch-icon" href="./nova-maps-logo.png">
+    <meta property="og:title" content="Nova Maps">
+    <meta property="og:image" content="https://nova-mapskoushiktummepalli.vercel.app/nova-maps-logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -110,7 +114,8 @@
         :root { --surface:#101827; --surface-raised:#172337; --surface-deep:#0c1422; --line:#2b3d56; --text:#eaf0f8; --muted:#9eacc0; --lime:#b8f36b; --blue:#83c8ff; }
         body { background:#0a101b; color:var(--text); }
         #sidebar { background:linear-gradient(180deg,#111c2d 0%,#0e1726 100%); border-color:var(--line); box-shadow:8px 0 32px #02071338; }
-        .main-title { font-size:1.9rem; letter-spacing:-1px; }
+        .main-title { display:flex; align-items:center; gap:10px; font-size:1.9rem; letter-spacing:-1px; }
+        .brand-logo { width:34px; height:34px; object-fit:contain; flex:0 0 34px; }
         .caption, label { color:var(--muted); }
         .sidebar-box { background:linear-gradient(145deg,#17243a,#121e30); border-color:var(--line); border-radius:14px; box-shadow:0 8px 24px #02071320; }
         .subheader { letter-spacing:-.2px; }
@@ -134,13 +139,13 @@
         #mrbunny-fab { background:#b8f36b !important; border:0 !important; box-shadow:0 8px 28px #02071380,0 0 0 5px #b8f36b26 !important; }
         #mrbunny-fab:hover { transform:translateY(-3px) scale(1.03) !important; }
         #mrbunny-panel { border-color:#33445c !important; border-radius:22px !important; box-shadow:0 24px 80px #020713b8 !important; }
-        @media (max-width:760px) { #sidebar { box-shadow:18px 0 50px #02071385; } }
+        @media (max-width:760px) { #sidebar { box-shadow:18px 0 50px #02071385; } #sidebar .main-title { padding-right:52px; } }
     </style>
 </head>
 <body>
 
     <div id="sidebar">
-        <div class="main-title">Nova Maps</div>
+        <div class="main-title"><img class="brand-logo" src="./nova-maps-logo.png" alt="Nova Maps logo"><span>Nova Maps</span></div>
         <div class="caption">Powered by OSM, TomTom, ORS, NOVA, MrBunnyAI</div>
         <button id="sidebar-close" type="button" aria-label="Close map menu">×</button>
         <div class="tab-radio-group">
