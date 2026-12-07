@@ -43,7 +43,10 @@ export default async function handler(req, res) {
     const upstream = await fetch(MRBUNNY_CHAT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ messages: safeMessages }),
+      body: JSON.stringify({
+        messages: safeMessages,
+        ...(body?.novaMapsContext && typeof body.novaMapsContext === "object" ? { novaMapsContext: body.novaMapsContext } : {})
+      }),
       signal: AbortSignal.timeout(30000)
     });
     const result = await upstream.json().catch(() => ({}));

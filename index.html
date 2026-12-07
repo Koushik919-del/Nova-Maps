@@ -458,6 +458,7 @@
                 this.classList.add('active');
                 this.setAttribute('aria-selected', 'true');
                 document.getElementById('tab-' + this.dataset.tab).style.display = 'block';
+                window.recordNovaMapsActivity?.('tab_opened', { tab: this.dataset.tab });
                 if (window.matchMedia('(max-width: 760px)').matches) closeSidebar();
             });
         }
@@ -711,6 +712,7 @@
                     document.getElementById('save-favorite').disabled = false;
                     dropPin(res.lat, res.lon, safeName.substring(0, 60), '<b>' + safeName + '</b><br>' + res.lat.toFixed(5) + ', ' + res.lon.toFixed(5));
                     document.getElementById('search-status').innerHTML = '<div class="success-msg">Found: ' + safeName.substring(0, 80) + '</div>';
+                    window.recordNovaMapsActivity?.('search', { query: res.name });
                 } else {
                     document.getElementById('search-status').innerHTML = '<div class="error-msg">Location not found.</div>';
                 }
@@ -723,6 +725,7 @@
             wipeMap();
             moveMap([parseFloat(p[0]), parseFloat(p[1])], 16);
             dropPin(parseFloat(p[0]), parseFloat(p[1]), p[2], '<b>Teleported to: ' + p[2] + '</b>', '#bc8cff', p[3]);
+            window.recordNovaMapsActivity?.('teleport', { query: p[2] });
         }
 
         function findMe() {
@@ -790,6 +793,7 @@
                         var bTime = (dK / 1000 * 60).toFixed(1);
                         document.getElementById('dir-status').innerHTML = '';
                         document.getElementById('dir-results').innerHTML = '<div class="route-card">Dist: <b>' + fmtDist(dK) + '</b> | Time: <b>' + dM + ' min</b></div><div class="route-card" style="border-left-color:#bc8cff;"><b>NOVA Estimates:</b><br>- Iron Man Suit: ' + (iTime > 0.1 ? iTime : 0.1) + ' mins<br>- Bifrost: ' + (bTime > 0.1 ? bTime : 0.1) + ' mins</div>';
+                        window.recordNovaMapsActivity?.('directions', { from: results[0].name, to: results[1].name, mode: m });
                     } else {
                         document.getElementById('dir-status').innerHTML = '<div class="error-msg">Routing err.</div>';
                     }
@@ -836,6 +840,7 @@
                         var f = d.flowSegmentData;
                         var c = trCol(f.currentSpeed, f.freeFlowSpeed);
                         document.getElementById('traffic-results').innerHTML = '<div class="traffic-card traffic-' + c + '">Current: ' + fmtSpd(f.currentSpeed) + '<br>Free: ' + fmtSpd(f.freeFlowSpeed) + '<br>Closure: ' + (f.roadClosure ? 'Yes' : 'No') + '</div>';
+                        window.recordNovaMapsActivity?.('traffic', { query: res.name });
                     } else {
                         document.getElementById('traffic-results').innerHTML = '<div class="error-msg">Flow fetch failed.</div>';
                     }
@@ -913,8 +918,10 @@
                                 }).addTo(eLayer).bindPopup('<b>' + escapeHTML(a.Title) + '</b><br>' + escapeHTML(a.AddressLine1 || 'N/A') + '<br>' + escapeHTML(cT) + '<br>Conns: ' + c.length).bindTooltip(escapeHTML(a.Title));
                             }
                             document.getElementById('ev-status').innerHTML = '<div class="success-msg">Found ' + d.length + ' EVs.</div>';
+                            window.recordNovaMapsActivity?.('ev_search', { query: res.name, count: d.length });
                         } else {
                             document.getElementById('ev-status').innerHTML = '<div class="warn-msg">No EVs found.</div>';
+                            window.recordNovaMapsActivity?.('ev_search', { query: res.name, count: 0 });
                         }
                     } else {
                         document.getElementById('ev-status').innerHTML = '<div class="error-msg">EV fetch err.</div>';
@@ -1150,7 +1157,7 @@
                     var response = await fetch('/api/chat', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-                        body: JSON.stringify({ messages: messages })
+                        body: JSON.stringify({ messages: messages, novaMapsContext: window.getNovaMapsContext ? window.getNovaMapsContext() : undefined })
                     });
                     var data = await response.json().catch(function() { return {}; });
                     if (!response.ok) throw new Error(data.error || 'MrBunny could not answer just now.');
@@ -1199,6 +1206,66 @@
         const favoriteButton = document.getElementById("save-favorite");
         const favoriteList = document.getElementById("favorite-list");
         let currentUser = null;
+        let mapActivityEvents = [];
+        let mapActivityLoaded = false;
+        let mapActivityQueue = Promise.resolve();
+        let cachedFavorites = [];
+
+        function cleanActivityText(value, maxLen = 120) {
+            return String(value || "").replace(/\s+/g, " ").trim().slice(0, maxLen);
+        }
+
+        function sanitizeActivityEvent(type, detail = {}) {
+            const event = { type: cleanActivityText(type, 32), at: Date.now() };
+            if (detail.query) event.query = cleanActivityText(detail.query, 120);
+            if (detail.from) event.from = cleanActivityText(detail.from, 120);
+            if (detail.to) event.to = cleanActivityText(detail.to, 120);
+            if (detail.mode) event.mode = cleanActivityText(detail.mode, 32);
+            if (detail.tab) event.tab = cleanActivityText(detail.tab, 32);
+            if (detail.mapStyle) event.mapStyle = cleanActivityText(detail.mapStyle, 40);
+            if (detail.units) event.units = cleanActivityText(detail.units, 16);
+            if (Number.isFinite(detail.count)) event.count = Math.max(0, Math.min(500, Math.round(detail.count)));
+            return event;
+        }
+
+        async function loadMapActivity(uid) {
+            try {
+                const snap = await getDoc(doc(db, "users", uid, "novaMapsActivity", "summary"));
+                if (currentUser?.uid !== uid) return;
+                mapActivityEvents = snap.exists() && Array.isArray(snap.data().events) ? snap.data().events.slice(-30) : [];
+                mapActivityLoaded = true;
+            } catch (error) {
+                if (error?.code === "permission-denied" || error?.code === "firestore/permission-denied") showFirebaseError(error);
+            }
+        }
+
+        function recordNovaMapsActivity(type, detail = {}) {
+            const user = currentUser;
+            if (!user) return;
+            const uid = user.uid;
+            const event = sanitizeActivityEvent(type, detail);
+            mapActivityQueue = mapActivityQueue.then(async () => {
+                if (currentUser?.uid !== uid) return;
+                if (!mapActivityLoaded) await loadMapActivity(uid);
+                if (currentUser?.uid !== uid) return;
+                mapActivityEvents = [...mapActivityEvents, event].slice(-30);
+                await setDoc(doc(db, "users", uid, "novaMapsActivity", "summary"), {
+                    events: mapActivityEvents,
+                    updatedAt: Date.now()
+                });
+            }).catch((error) => {
+                if (error?.code === "permission-denied" || error?.code === "firestore/permission-denied") showFirebaseError(error);
+            });
+        }
+        window.recordNovaMapsActivity = recordNovaMapsActivity;
+        window.getNovaMapsContext = () => ({
+            events: mapActivityEvents.slice(-30),
+            favorites: cachedFavorites.slice(0, 20).map((f) => ({ name: cleanActivityText(f.name, 120), address: cleanActivityText(f.address, 200) })),
+            settings: {
+                mapStyle: document.getElementById("base-layer-select")?.value || "OpenStreetMap",
+                units: document.querySelector(".unit-btn.active")?.dataset.unit || "metric"
+            }
+        });
 
         function showFirebaseError(error) {
             if (error?.code === "auth/unauthorized-domain") {
@@ -1221,6 +1288,7 @@
                     updatedAt: Date.now()
                 });
                 authStatus.textContent = "Signed in as " + (currentUser.displayName || currentUser.email) + " · map settings synced.";
+                if (!window.mapSettingsRestoring) recordNovaMapsActivity("settings_updated", { mapStyle, units });
             } catch (error) {
                 showFirebaseError(error);
             }
@@ -1257,6 +1325,7 @@
                 remove.addEventListener("click", async () => {
                     try {
                         await deleteDoc(doc(db, "users", currentUser.uid, "mapFavorites", favorite.id));
+                        recordNovaMapsActivity("favorite_removed", { query: favorite.name });
                         await loadFavorites();
                     } catch (error) {
                         showFirebaseError(error);
@@ -1271,7 +1340,8 @@
             if (!currentUser) return renderFavorites([]);
             try {
                 const snapshot = await getDocs(query(collection(db, "users", currentUser.uid, "mapFavorites"), orderBy("createdAt", "desc")));
-                renderFavorites(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+                cachedFavorites = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+                renderFavorites(cachedFavorites);
             } catch (error) {
                 showFirebaseError(error);
             }
@@ -1313,6 +1383,7 @@
                     createdAt: Date.now()
                 });
                 authStatus.textContent = "Place saved to your account.";
+                recordNovaMapsActivity("favorite_saved", { query: place.name });
                 await loadFavorites();
             } catch (error) {
                 showFirebaseError(error);
@@ -1348,10 +1419,18 @@
             authButton.setAttribute("aria-label", user ? "Sign out of Google" : "Sign in with Google");
             authStatus.textContent = user ? "Signed in as " + (user.displayName || user.email) + " · favorites and settings sync." : "Sign in to save favorites and sync map settings.";
             if (user) {
+                mapActivityEvents = [];
+                mapActivityLoaded = false;
+                cachedFavorites = [];
                 await window.mapConfigReady;
                 await restoreMapSettings();
                 await loadFavorites();
+                await loadMapActivity(user.uid);
+                recordNovaMapsActivity("visit");
             } else {
+                mapActivityEvents = [];
+                mapActivityLoaded = false;
+                cachedFavorites = [];
                 renderFavorites([]);
             }
         });

@@ -1,58 +1,212 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function owns(userId) {
-      return request.auth != null && request.auth.uid == userId;
+
+    // ===============================================================
+    // Assumed Data Model (Shared Firebase project: mrbunnyai)
+    // ===============================================================
+    //
+    // Supports three sibling web apps:
+    //   1. MrBunny AI (chats, backpacks, reads novaActivity/summary)
+    //   2. Nova Translate (novaActivity)
+    //   3. Nova Maps (mapFavorites, mapSettings, novaMapsActivity)
+    //
+    // Collection: users/{userId}/chats
+    // Document ID: {chatId} (client UUID)
+    // Fields:
+    //   - name: string (required, 0..80 chars)
+    //   - messages: list (required, max 120 items)
+    //   - updatedAt: number (required, >= 0, epoch ms)
+    //   - backpackId: string | null (optional, max 128 chars)
+    //
+    // Collection: users/{userId}/backpacks
+    // Document ID: {backpackId} (client UUID)
+    // Fields:
+    //   - name: string (required, 1..60 chars)
+    //   - createdAt: number (required, >= 0, epoch ms, immutable on update)
+    //   - updatedAt: number (required, >= 0, epoch ms)
+    //
+    // Collection: users/{userId}/novaActivity
+    // Document ID: {activityId} (e.g., 'summary')
+    // Fields:
+    //   - events: list (required, max 100 items)
+    //   - updatedAt: number (required, >= 0, epoch ms)
+    //
+    // Collection: users/{userId}/novaMapsActivity
+    // Document ID: {activityId} (must be 'summary' on create/update)
+    // Fields:
+    //   - events: list (required, max 100 items)
+    //   - updatedAt: number (required, >= 0, epoch ms)
+    //
+    // Collection: users/{userId}/mapFavorites
+    // Document ID: {favoriteId} (Firestore auto-ID)
+    // Fields:
+    //   - name: string (required, 1..120 chars)
+    //   - address: string (required, 0..300 chars)
+    //   - latitude: number (required, -90..90)
+    //   - longitude: number (required, -180..180)
+    //   - createdAt: number (required, >= 0, epoch ms, immutable on update)
+    //
+    // Collection: users/{userId}/mapSettings
+    // Document ID: {settingId} (must be 'preferences' on create/update)
+    // Fields:
+    //   - mapStyle: string (required, allowed basemap enum)
+    //   - units: string (required, 'metric' | 'imperial')
+    //   - updatedAt: number (required, >= 0, epoch ms)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
     }
 
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string
+        && request.resource.data[field].size() >= minLen
+        && request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    function isNonNegativeNumber(val) {
+      return val is number && val >= 0;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidChat(data) {
+      return hasOnlyAllowedFields(['name', 'messages', 'updatedAt', 'backpackId'])
+        && hasRequiredFields(['name', 'messages', 'updatedAt'])
+        && validStringLength('name', 0, 80)
+        && isValidList(data.messages, 120)
+        && isNonNegativeNumber(data.updatedAt)
+        && (!('backpackId' in data)
+          || data.backpackId == null
+          || (data.backpackId is string && data.backpackId.size() <= 128));
+    }
+
+    function isValidBackpack(data) {
+      return hasOnlyAllowedFields(['name', 'createdAt', 'updatedAt'])
+        && hasRequiredFields(['name', 'createdAt', 'updatedAt'])
+        && validStringLength('name', 1, 60)
+        && isNonNegativeNumber(data.createdAt)
+        && isNonNegativeNumber(data.updatedAt);
+    }
+
+    function isValidActivity(data) {
+      return hasOnlyAllowedFields(['events', 'updatedAt'])
+        && hasRequiredFields(['events', 'updatedAt'])
+        && isValidList(data.events, 100)
+        && isNonNegativeNumber(data.updatedAt);
+    }
+
+    function isValidMapFavorite(data) {
+      return hasOnlyAllowedFields(['name', 'address', 'latitude', 'longitude', 'createdAt'])
+        && hasRequiredFields(['name', 'address', 'latitude', 'longitude', 'createdAt'])
+        && validStringLength('name', 1, 120)
+        && validStringLength('address', 0, 300)
+        && data.latitude is number
+        && data.latitude >= -90
+        && data.latitude <= 90
+        && data.longitude is number
+        && data.longitude >= -180
+        && data.longitude <= 180
+        && isNonNegativeNumber(data.createdAt);
+    }
+
+    function isValidMapSettings(data) {
+      return hasOnlyAllowedFields(['mapStyle', 'units', 'updatedAt'])
+        && hasRequiredFields(['mapStyle', 'units', 'updatedAt'])
+        && data.mapStyle in [
+          'OpenStreetMap',
+          'CartoDB Dark',
+          'CartoDB Light',
+          'Stadia Terrain',
+          'Satellite (Esri)'
+        ]
+        && data.units in ['metric', 'imperial']
+        && isNonNegativeNumber(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
     match /users/{userId}/chats/{chatId} {
-      allow read, delete: if owns(userId);
-      allow create, update: if owns(userId)
-        && request.resource.data.keys().hasOnly(['name', 'messages', 'updatedAt', 'backpackId'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 80
-        && request.resource.data.messages is list
-        && request.resource.data.messages.size() <= 120
-        && request.resource.data.updatedAt is number
-        && (!('backpackId' in request.resource.data) || request.resource.data.backpackId == null || request.resource.data.backpackId is string);
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidChat(request.resource.data);
+      allow update: if isOwner(userId) && isValidChat(request.resource.data);
     }
 
     match /users/{userId}/backpacks/{backpackId} {
-      allow read, delete: if owns(userId);
-      allow create, update: if owns(userId)
-        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'updatedAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 60
-        && request.resource.data.createdAt is number
-        && request.resource.data.updatedAt is number;
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidBackpack(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidBackpack(request.resource.data)
+        && areImmutableFieldsUnchanged(['createdAt']);
+    }
+
+    match /users/{userId}/novaActivity/{activityId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidActivity(request.resource.data);
+      allow update: if isOwner(userId) && isValidActivity(request.resource.data);
+    }
+
+    match /users/{userId}/novaMapsActivity/{activityId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && activityId == 'summary'
+        && isValidActivity(request.resource.data);
+      allow update: if isOwner(userId)
+        && activityId == 'summary'
+        && isValidActivity(request.resource.data);
     }
 
     match /users/{userId}/mapFavorites/{favoriteId} {
-      allow read, delete: if owns(userId);
-      allow create, update: if owns(userId)
-        && request.resource.data.keys().hasOnly(['name', 'address', 'latitude', 'longitude', 'createdAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 120
-        && request.resource.data.address is string
-        && request.resource.data.address.size() <= 300
-        && request.resource.data.latitude is number
-        && request.resource.data.latitude >= -90
-        && request.resource.data.latitude <= 90
-        && request.resource.data.longitude is number
-        && request.resource.data.longitude >= -180
-        && request.resource.data.longitude <= 180
-        && request.resource.data.createdAt is number;
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidMapFavorite(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidMapFavorite(request.resource.data)
+        && areImmutableFieldsUnchanged(['createdAt']);
     }
 
     match /users/{userId}/mapSettings/{settingId} {
-      allow read, delete: if owns(userId);
-      allow create, update: if owns(userId)
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
         && settingId == 'preferences'
-        && request.resource.data.keys().hasOnly(['mapStyle', 'units', 'updatedAt'])
-        && request.resource.data.mapStyle in ['OpenStreetMap', 'CartoDB Dark', 'CartoDB Light', 'Stadia Terrain', 'Satellite (Esri)']
-        && request.resource.data.units in ['metric', 'imperial']
-        && request.resource.data.updatedAt is number;
+        && isValidMapSettings(request.resource.data);
+      allow update: if isOwner(userId)
+        && settingId == 'preferences'
+        && isValidMapSettings(request.resource.data);
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
