@@ -140,6 +140,10 @@
         #mrbunny-fab:hover { transform:translateY(-3px) scale(1.03) !important; }
         #mrbunny-panel { border-color:#33445c !important; border-radius:22px !important; box-shadow:0 24px 80px #020713b8 !important; }
         @media (max-width:760px) { #sidebar { box-shadow:18px 0 50px #02071385; } #sidebar .main-title { padding-right:52px; } }
+        .app-suite-nav { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+        .app-suite-link { flex:1; min-width:120px; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:#131f31; color:#e4edf9; text-decoration:none; font-size:.78rem; font-weight:600; transition:border-color .15s,background .15s,transform .15s; }
+        .app-suite-link:hover { border-color:#58a6ff; background:#1c2b42; transform:translateY(-1px); }
+        .app-suite-link img { width:16px; height:16px; object-fit:contain; }
     </style>
 </head>
 <body>
@@ -302,6 +306,10 @@
             <summary style="cursor: pointer; color: #8b949e; font-size: 0.85rem; outline: none;">API Key Status</summary>
             <div id="api-status" style="margin-top: 10px; font-size: 0.85rem; color: #8b949e;"></div>
         </details>
+        <nav class="app-suite-nav" aria-label="More apps by Koushik Tummepalli">
+            <a class="app-suite-link" href="https://mrbunnyai-koushiktummepalli.vercel.app/" target="_blank" rel="noopener"><img src="./MrBunnyAI.png" alt=""><span>MrBunnyAI</span></a>
+            <a class="app-suite-link" href="https://nova-translate-koushiktummepalli.vercel.app/" target="_blank" rel="noopener"><span>🌐</span><span>Nova Translate</span></a>
+        </nav>
     </div>
 
     <button id="sidebar-backdrop" type="button" aria-label="Close map menu"></button>

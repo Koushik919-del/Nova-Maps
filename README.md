@@ -1,6 +1,8 @@
 # Nova Maps
 
-Nova Maps is a browser map app with location search, directions, traffic, EV charging, map styles, and the MrBunny AI chat widget.
+Live app: **[Nova Maps](https://nova-mapskoushiktummepalli.vercel.app/)**
+
+Nova Maps is a browser map app with location search, directions, traffic, EV charging, map styles, and the [MrBunnyAI](https://mrbunnyai-koushiktummepalli.vercel.app/) chat widget. Part of the suite alongside [MrBunnyAI](https://mrbunnyai-koushiktummepalli.vercel.app/) and [Nova Translate](https://nova-translate-koushiktummepalli.vercel.app/).
 
 ## Vercel
 
